@@ -1,0 +1,149 @@
+/* 공용 데이터베이스(Supabase) 동기화. 로그인하기 전에는 이 기기에만 저장된다.
+   아래 키는 공개용이며, 데이터는 DB 쪽에서 허용된 계정만 읽고 쓸 수 있게 잠겨 있다. */
+const SB_URL = 'https://vgdjeigyyidxaoihwylx.supabase.co';
+const SB_KEY = 'sb_publishable_NjF8glYmPC_TOf1fWrtauQ_S9PInPdu';
+let sb = window.supabase?.createClient(SB_URL, SB_KEY);
+let user = null;
+let meta = { version: 0, dirty: false, photos: {} };   // 마지막으로 DB와 맞춘 상태
+let edits = 0, pushTimer, queue = Promise.resolve(), status = 'off';
+
+const sig = photo => `${photo.length}:${photo.slice(-32)}`;
+const check = res => { if (res.error) throw res.error; return res.data; };
+async function idbPut(key, value) {
+  (await dbReady).transaction('kv', 'readwrite').objectStore('kv').put(value, key);
+}
+/* 올리기와 받기가 겹치지 않게 한 줄로 세운다 */
+function enqueue(job) {
+  queue = queue.then(job).catch(e => { console.error(e); setStatus('error'); });
+  return queue;
+}
+function setStatus(s) {
+  status = s;
+  const b = $('#cloud');
+  if (b) b.textContent = !user ? '로그인' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
+}
+
+/* save()가 불릴 때마다 */
+function cloudChanged() {
+  edits++;
+  meta.dirty = true; idbPut('sync-meta', meta);
+  if (!user) return;
+  setStatus('saving');
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => enqueue(push), 400);
+}
+
+async function push() {
+  if (!user || !meta.dirty) return;
+  const startEdits = edits;
+  const data = structuredClone(state);
+  const photos = {};
+  data.people.forEach(p => { if (p.photo) photos[p.id] = p.photo; p.photo = ''; });
+
+  const changed = Object.entries(photos).filter(([id, ph]) => meta.photos[id] !== sig(ph));
+  for (let i = 0; i < changed.length; i += 20)
+    check(await sb.from('choir_photos').upsert(changed.slice(i, i + 20).map(([person_id, photo]) => ({ person_id, photo }))));
+
+  if (!meta.version) {
+    const res = await sb.from('choir_doc').insert({ id: 1, data, version: 1 });
+    if (res.error?.code === '23505') return pull();        // 다른 기기가 먼저 올림
+    check(res);
+    meta.version = 1;
+  } else {
+    const rows = check(await sb.from('choir_doc').update({ data, version: meta.version + 1, updated_at: new Date().toISOString() })
+      .eq('id', 1).eq('version', meta.version).select('version'));
+    if (!rows.length) return pull();                        // 내가 모르는 새 내용이 있음
+    meta.version = rows[0].version;
+  }
+  const removed = Object.keys(meta.photos).filter(id => !photos[id]);
+  if (removed.length) check(await sb.from('choir_photos').delete().in('person_id', removed));
+  meta.photos = Object.fromEntries(Object.entries(photos).map(([id, ph]) => [id, sig(ph)]));
+  meta.dirty = edits !== startEdits;
+  await idbPut('sync-meta', meta);
+  setStatus(meta.dirty ? 'saving' : 'off');
+  if (meta.dirty) enqueue(push);
+}
+
+async function pull() {
+  if (!user) return;
+  if ($('#dlg').open || drag) return;                       // 입력 중에는 바꾸지 않고 다음 기회에
+  const head = check(await sb.from('choir_doc').select('version').eq('id', 1).maybeSingle());
+  if (!head) {
+    meta.version = 0; meta.photos = {};
+    if (state.saved.length) { meta.dirty = true; return push(); }   // 처음: 이 기기 내용을 올린다
+    toast('데이터베이스가 비어 있습니다. 배치를 저장하면 올라갑니다.');
+    return setStatus('off');
+  }
+  if (head.version === meta.version) { if (meta.dirty) return push(); return setStatus('off'); }
+
+  const startEdits = edits;
+  const row = check(await sb.from('choir_doc').select('data,version').eq('id', 1).single());
+  const photos = [];
+  for (let from = 0; ; from += 200) {
+    const part = check(await sb.from('choir_photos').select('person_id,photo').order('person_id').range(from, from + 199));
+    photos.push(...part);
+    if (part.length < 200) break;
+  }
+  if (edits !== startEdits) return pull();
+  const byId = new Map(photos.map(x => [x.person_id, x.photo]));
+  row.data.people.forEach(p => p.photo = byId.get(p.id) || '');
+  if (!validState(row.data)) throw new Error('데이터베이스 내용의 형식이 다릅니다');
+
+  const lost = meta.dirty;
+  if (lost || !meta.version) await idbPut('before-cloud', state);   // 만약을 위한 이 기기 사본
+  state = row.data;
+  past.length = future.length = 0; sel = null;
+  meta = { version: row.version, dirty: false, photos: Object.fromEntries(photos.map(x => [x.person_id, sig(x.photo)])) };
+  await idbPut('v2', state);
+  await idbPut('sync-meta', meta);
+  render(); setStatus('off');
+  toast(lost ? '다른 기기의 최신 내용을 불러왔습니다. 방금 바꾼 것은 다시 해 주세요.' : '최신 배치를 불러왔습니다');
+}
+
+async function signedIn(account) {
+  if (user?.id === account.id) return;
+  const res = await sb.from('choir_allowed').select('user_id').maybeSingle();
+  if (res.error) return setStatus('error');
+  if (!res.data) { await sb.auth.signOut(); return alert('이 계정은 배치도를 볼 권한이 없습니다.'); }
+  user = account;
+  setStatus('off');
+  enqueue(pull);
+}
+
+function cloudDialog() {
+  if (!sb) return alert('데이터베이스에 연결하려면 인터넷이 필요합니다.');
+  if (user) {
+    return openDlg(el('h2', { textContent: '데이터베이스 연결됨' }), el('p', { textContent: user.email }),
+      el('p', { className: 'muted', textContent: '바꾸는 즉시 저장되고 다른 기기에도 나타납니다.' }),
+      el('div', { className: 'actions' }, btn('로그아웃', async () => { await sb.auth.signOut(); closeDlg(); }), btn('닫기', closeDlg, 'primary')));
+  }
+  const email = el('input', { type: 'email', autocomplete: 'username' });
+  const password = el('input', { type: 'password', autocomplete: 'current-password' });
+  const message = el('p', { className: 'muted' });
+  const form = el('form', {}, field('이메일', email), field('비밀번호', password), message,
+    el('div', { className: 'actions' }, btn('취소', closeDlg), el('button', { type: 'submit', className: 'primary', textContent: '로그인' })));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    message.textContent = '확인 중…';
+    const { data, error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
+    if (error) return message.textContent = '로그인하지 못했습니다. 이메일과 비밀번호를 확인해 주세요.';
+    closeDlg();
+    signedIn(data.user);
+  };
+  openDlg(el('h2', { textContent: '로그인' }), form);
+}
+
+async function startCloud() {
+  meta = (await dbGet('sync-meta')) || meta;
+  $('#cloud').onclick = cloudDialog;
+  if (!sb) return;
+  // 콜백 안에서 바로 DB를 부르면 멈추므로 한 박자 뒤에 처리한다
+  sb.auth.onAuthStateChange((event, session) => setTimeout(() => {
+    if (event === 'SIGNED_OUT') { user = null; setStatus('off'); }
+    else if (session) signedIn(session.user);
+  }));
+  const refresh = () => { if (user && document.visibilityState === 'visible') enqueue(pull); };
+  document.addEventListener('visibilitychange', refresh);
+  addEventListener('online', refresh);
+  setInterval(refresh, 20000);
+}

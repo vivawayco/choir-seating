@@ -105,6 +105,7 @@ async function save() {
     const tx = (await dbReady).transaction('kv', 'readwrite');
     tx.objectStore('kv').put(state, 'v2');
     tx.onabort = () => alert('저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.');
+    window.cloudChanged?.();
   } catch (e) { toast('이 브라우저에서는 저장할 수 없습니다'); }
 }
 async function load() {

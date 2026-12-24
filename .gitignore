@@ -6,6 +6,7 @@
 !core.js
 !board.js
 !app.js
+!sync.js
 !manifest.webmanifest
 !sw.js
 !icon-180.png

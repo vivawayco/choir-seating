@@ -18,6 +18,7 @@ header.top h1{font-size:17px;padding:14px 0}
 #tabs button{background:none;border:0;border-radius:0;color:#b7c7d8;border-bottom:3px solid transparent;padding:0 16px}
 #tabs button.on{color:#fff;border-bottom-color:var(--leader)}
 #view{padding:16px}
+#cloud{margin-left:auto;font-size:13px;padding:5px 12px;background:#ffffff1f;border-color:#ffffff55;color:#fff}
 
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
@@ -131,6 +132,7 @@ dialog h2{font-size:17px;margin-bottom:12px}
   header.top h1{display:none}
   #tabs{width:100%;height:46px}
   #tabs button{flex:1;padding:0 4px;font-size:14px}
+  #cloud{margin:4px 8px 6px auto;font-size:12px;padding:3px 10px}
   #view{padding:8px 8px 34vh}
   .toolbar{gap:6px}
   .toolbar button{padding:6px 9px;font-size:13px}

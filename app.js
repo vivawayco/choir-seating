@@ -413,8 +413,9 @@ document.addEventListener('keydown', e => {
     else if (k === 'y') { e.preventDefault(); redo(); }
   }
 });
-load().then(() => {
+load().then(async () => {
   render();
+  await startCloud();
   navigator.storage?.persist?.();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
 });
