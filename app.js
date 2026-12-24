@@ -20,7 +20,7 @@ function fitBoard() {
   for (const n of col.children) {
     if (n === target || !n.offsetHeight) continue;
     const s = getComputedStyle(n);
-    room -= n.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+    room -= n.offsetHeight + (n.classList.contains('stepset') ? 8 : parseFloat(s.marginTop) + parseFloat(s.marginBottom));   // 아래 고정 칸의 자동 여백은 빼지 않는다
   }
   if (sheet) {
     if (sheet.offsetHeight > room) sheet.style.zoom = Math.max(.5, room / sheet.offsetHeight);

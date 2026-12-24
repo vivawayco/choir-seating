@@ -216,3 +216,17 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .paintbar .muted{display:none}
   .paintbar{margin-bottom:6px}
 }
+
+/* 휴대폰: 찬양단의 단별 인원 조절은 화면 아래에 고정 */
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  #view.fit:not(.menu) .boardCol>.stepset{margin-top:auto;display:grid;grid-template-columns:1fr;gap:5px}
+  #view.fit:not(.menu) .stepset>div{justify-content:space-between;padding:4px 10px;font-size:14px}
+  #view.fit:not(.menu) .stepset label{min-width:52px;font-weight:700}
+  #view.fit:not(.menu) .stepset button{min-width:44px;padding:5px 0}
+  #view.fit.menu .boardCol>.stepset{display:none}
+}
+@media screen and (max-width:760px) and (max-height:620px), screen and (pointer:coarse) and (max-height:620px){
+  #view.fit:not(.menu) .stepset{gap:3px}
+  #view.fit:not(.menu) .stepset>div{padding:1px 8px;font-size:13px}
+  #view.fit:not(.menu) .stepset button{padding:2px 0}
+}
