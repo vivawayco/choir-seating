@@ -91,7 +91,7 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .step.off{height:calc(var(--riser) + 14px);min-height:0}
 .step.off .riser{background:#d3dce6;color:#4f6e8c}
 .step.focus .riser{background:var(--focus)}
-.pill{position:absolute;bottom:calc(var(--riser) + 4px);box-shadow:0 3px 5px #17212b30;height:4.6cqw;min-height:26px;border-radius:999px;border:0;padding:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(9px,1.7cqw,17px);background:#fff;color:var(--mute);overflow:hidden;line-height:1;white-space:nowrap}
+.pill{position:absolute;bottom:calc(var(--riser) + 4px);box-shadow:0 3px 5px #17212b30;height:4.6cqw;min-height:26px;border-radius:999px;border:0;padding:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(8px,var(--fs),17px);letter-spacing:-.03em;background:#fff;color:var(--mute);overflow:hidden;line-height:1;white-space:nowrap}
 .pill:disabled{opacity:1}
 .pill.filled,.pill.filled:hover{background:var(--c);color:#fff}
 .pill.empty{border:1.5px dashed #9fb4c8;background:#fff;box-shadow:none}
@@ -99,6 +99,13 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .legend{display:flex;justify-content:center;gap:24px;font-size:clamp(11px,1.3cqw,14px);font-weight:600;margin-top:14px;flex-wrap:wrap;color:var(--mute)}
 .legend i{width:20px}
 .audience{text-align:center;font-weight:700;color:var(--navy);margin-top:8px;font-size:clamp(11px,1.4cqw,15px)}
+
+/* 전체 사람 간격 */
+.gapset{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:11px;padding:3px;gap:3px}
+.gapset .seg{flex:1}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:32px;padding:0 14px}
+.seg button.on{background:#fff;box-shadow:0 1px 4px #17212b26}
 
 /* 단별 인원 (PC) */
 .stepset{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
@@ -256,7 +263,7 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .sheet.mini .step{--riser:18px;flex:1 1 0;min-height:0;max-height:112px;height:auto}
   .sheet.mini .step.off{flex:0 0 28px}
   .sheet.mini .riser{font-size:11px}
-  .sheet.mini .pill{height:52px;max-height:calc(100% - var(--riser) - 8px);min-height:0;font-size:min(var(--fs),16px);letter-spacing:-.04em}
+  .sheet.mini .pill{height:52px;max-height:calc(100% - var(--riser) - 8px);min-height:0;font-size:clamp(8px,var(--fs),16px);letter-spacing:-.04em}
   .sheet.mini .pill.gap{font-size:9px}
   .sheet.mini .legend{display:none}
   .sheet.mini .audience{flex:none;margin-top:4px;font-size:11px;color:var(--mute)}
@@ -269,11 +276,11 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 
   /* 아래 조절판 */
   .panel{flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 -2px 12px #17212b0d;display:flex;flex-direction:column;gap:10px}
-  .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft);border-radius:11px;padding:3px;gap:3px}
   .seg button{border:0;background:transparent;border-radius:9px;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}
   .seg button b{font-size:15px}
   .seg button small{font-size:12px;color:var(--mute)}
-  .seg button.on{background:#fff;box-shadow:0 1px 4px #17212b26}
+  .gapset{padding-left:4px}
+  .gapset .seg button{min-height:38px}
   .controls{display:flex;gap:8px;align-items:stretch}
   .stepper{display:flex;align-items:center;flex:1;justify-content:space-between;background:var(--soft);border-radius:11px;padding:3px}
   .stepper button{width:50px;min-height:48px;padding:0;font-size:20px;border:0;box-shadow:0 1px 3px #17212b1f}
@@ -322,7 +329,7 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .sheet.mini .step.off{flex-basis:20px}
   #view.board{padding-bottom:8px}
   .panel{padding:6px;gap:6px;border-radius:14px}
-  .seg button{min-height:34px}
+  .seg button,.gapset .seg button{min-height:32px}
   .stepper button{min-height:38px}
   .nudge button,.controls .toggle{min-height:44px}
 }

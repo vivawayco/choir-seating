@@ -138,6 +138,15 @@ function spaceSeat(ref, d) {
   change('dan', `${Number(ref.split(':')[0]) + 1}단 간격 ${d > 0 ? '넓힘' : '좁힘'}`, () => slotOf(ref).sp = sp);
 }
 
+/* 전체 사람 간격: 자리 폭에서 비워 두는 비율 */
+const GAPS = [['좁게', .06], ['보통', .18], ['넓게', .3]];
+const gapLevel = l => GAPS[l.gap] ? l.gap : 1;
+function gapPicker() {
+  const now = gapLevel(cur());
+  return el('div', { className: 'gapset' }, el('span', { textContent: '사람 간격' }),
+    el('div', { className: 'seg' }, GAPS.map(([name], i) => btn(name, () => change('dan', `사람 간격 ${name}`, () => cur().gap = i), i === now ? 'on' : ''))));
+}
+
 function danSheet(l, live) {
   const phone = live && isTouchLayout();   // 휴대폰: 같은 모양, 단을 누르면 아래 조절판의 대상이 바뀐다
   const sheet = el('div', { className: phone ? 'sheet mini' : 'sheet' });
@@ -148,12 +157,14 @@ function danSheet(l, live) {
   const span = Math.max(end - min, 18);
   const pad = (span - (end - min)) / 2;
   // 이름 세 글자가 이름표 안에 들어가는 글자 크기
-  if (phone) wrap.style.setProperty('--fs', Math.min(3.8, 90 * .97 / (span / 2) / 3.05).toFixed(2) + 'cqw');
   wrap.append(el('div', { className: 'screen', textContent: '무대 · 스크린' }));
   // 앞에서 본 계단: 위(4단)로 갈수록 좁아지고, 단끼리 붙어 있다
   const stairs = el('div', { className: 'stairs' });
-  const widths = phone ? [100, 96, 92, 88] : [100, 94, 88, 82];
-  const [from, band] = phone ? [7, 86] : [13, 74];   // 모든 단이 같은 가로 좌표를 써야 세로줄이 맞는다
+  const widths = phone ? [100, 97, 94, 91] : [100, 94, 88, 82];
+  const [from, band] = phone ? [5, 90] : [10, 80];   // 모든 단이 같은 가로 좌표를 써야 세로줄이 맞는다
+  // 이름표 폭(무대 폭의 %)과, 이름 세 글자가 그 안에 들어가는 글자 크기
+  const pillWidth = band * 2 / span * (1 - GAPS[gapLevel(l)][1]);
+  wrap.style.setProperty('--fs', Math.min(phone ? 3.8 : 1.7, pillWidth / 2.95).toFixed(2) + 'cqw');
   for (let s = 3; s >= 0; s--) {
     const st = l.steps[s];
     const focus = phone && s === stepSel;
@@ -175,7 +186,7 @@ function danSheet(l, live) {
       const node = el(live ? 'button' : 'div', {
         className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
-        style: `left:${left(at + 0.1)}%;width:${band * (phone ? 1.9 : 1.8) / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+        style: `left:${left(at) + (band * 2 / span - pillWidth) / 2 / width * 100}%;width:${pillWidth / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
       });
       if (live) {
         node.dataset.slot = ref;

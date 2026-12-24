@@ -160,6 +160,7 @@ function stepPanel() {
   const left = iconBtn('left', '왼쪽으로 옮기기', () => nudge(-1)), right = iconBtn('right', '오른쪽으로 옮기기', () => nudge(1));
   for (const b of [minus, plus, left, right]) b.disabled = !st.on;
   return el('section', { className: 'panel' },
+    gapPicker(),
     el('div', { className: 'seg' }, tabs),
     el('div', { className: 'controls' },
       el('div', { className: 'stepper' }, minus, el('output', { textContent: st.on ? `${people(st)}명` : '–' }), plus),
@@ -211,7 +212,7 @@ function deskBoard(l) {
     meetingList(), findBox(),
     el('div', { className: 'history' }, historyButtons()),
     btn('저장', saveNow, 'primary'));
-  const tools = el('div', { className: 'boardTools' }, counts(), el('span', { className: 'grow' }),
+  const tools = el('div', { className: 'boardTools' }, counts(), el('span', { className: 'grow' }), tab === 'dan' ? gapPicker() : null,
     btn('지난 배치 불러오기', () => go('saved')),
     el('div', { className: 'group3' }, btn('인쇄', () => window.print()), btn('PNG', () => savePng()),
       tab === 'dae' ? btn('보이는 구역 PNG', () => savePng(true)) : null, btn('PDF', savePdf)));
