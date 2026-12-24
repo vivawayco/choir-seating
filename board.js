@@ -162,7 +162,7 @@ function danSheet(l, live) {
 }
 
 function stepSettings() {
-  return el('div', { className: 'stepset' }, cur().steps.map((st, s) => {
+  return el('div', { className: 'stepset extra' }, cur().steps.map((st, s) => {
     const name = `${s + 1}단`;
     const on = el('input', { type: 'checkbox', checked: st.on });
     on.onchange = () => change('dan', `${name} ${on.checked ? '사용' : '비움'}`, () => {

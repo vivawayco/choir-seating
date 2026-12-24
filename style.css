@@ -196,3 +196,23 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   body:not(.locked)>#view{flex:1;min-height:0;overflow:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
   .picklist,dialog{overscroll-behavior:contain}
 }
+
+.touchOnly{display:none}
+/* 휴대폰·태블릿: 배치 화면은 위아래로 전혀 밀리지 않고 한 화면에 */
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  .touchOnly{display:inline-block}
+  body:not(.locked)>header{touch-action:pinch-zoom}
+  body:not(.locked)>#view.fit{padding:8px}
+  body:not(.locked)>#view.fit:not(.menu){overflow:hidden;touch-action:pinch-zoom}
+  #view.fit:not(.menu) .extra{display:none}
+  #view.fit:not(.menu) .work,#view.fit:not(.menu) .boardCol{height:100%}
+  #view.fit:not(.menu) .boardCol{display:flex;flex-direction:column}
+  #view.fit:not(.menu) .boardCol>*{flex:none}
+  #view.fit:not(.menu) .boardCol>.gridScroll{flex:0 1 auto;min-height:0;max-height:none;overscroll-behavior:none;touch-action:pan-x pinch-zoom}
+  #view.fit .toolbar,#view.fit .counts{margin-bottom:6px}
+  #view.fit.menu .boardCol>.counts,#view.fit.menu .boardCol>.sheet,#view.fit.menu .boardCol>.gridScroll,#view.fit.menu .boardCol>.legend{display:none}
+}
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  .paintbar .muted{display:none}
+  .paintbar{margin-bottom:6px}
+}

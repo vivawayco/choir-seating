@@ -3,20 +3,49 @@ const filters = { q: '', part: '', gender: '', team: '', group: '' };
 const poolFilter = { group: '', q: '' };
 let savedQuery = '';
 let gridPos = null;
+let boardMenu = false;   // 휴대폰: 메뉴를 열면 배치도 대신 버튼·설정을 보여 준다
+const isTouchLayout = () => matchMedia('(max-width:760px), (pointer:coarse)').matches;
+
+/* 휴대폰: 배치도가 스크롤 없이 한 화면에 들어가게 크기를 맞춘다 */
+function fitBoard() {
+  const view = $('#view'), col = view.querySelector('.boardCol');
+  if (!col) return;
+  const sheet = col.querySelector('.sheet'), grid = col.querySelector('.gridScroll');
+  const target = sheet || grid;
+  if (sheet) sheet.style.zoom = '';
+  if (grid) { grid.querySelector('.dae').style.removeProperty('--cw'); grid.style.touchAction = ''; }
+  if (!isTouchLayout() || boardMenu) return;
+  const style = getComputedStyle(view);
+  let room = view.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  for (const n of col.children) {
+    if (n === target || !n.offsetHeight) continue;
+    const s = getComputedStyle(n);
+    room -= n.offsetHeight + parseFloat(s.marginTop) + parseFloat(s.marginBottom);
+  }
+  if (sheet) {
+    if (sheet.offsetHeight > room) sheet.style.zoom = Math.max(.5, room / sheet.offsetHeight);
+  } else {
+    const cw = ((room - 58) / cur().rows - 20) / 1.333;       // 58 = 칸 번호 줄과 여백
+    grid.querySelector('.dae').style.setProperty('--cw', Math.floor(Math.max(20, Math.min(54, cw))) + 'px');
+    if (grid.scrollHeight > grid.clientHeight + 1) grid.style.touchAction = 'pan-x pan-y pinch-zoom';   // 줄이 아주 많을 때만
+  }
+}
+addEventListener('resize', fitBoard);
 
 function render() {
   const view = $('#view');
   const grid = $('.gridScroll');
-  if (grid) gridPos = [grid.scrollLeft, grid.scrollTop];
+  if (grid?.offsetParent) gridPos = [grid.scrollLeft, grid.scrollTop];
   const y = pageScroller().scrollTop;
   const logOpen = $('#logbox')?.open;
   const poolTop = $('.pool .items')?.scrollTop;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  view.className = tab === 'dan' || tab === 'dae' ? '' : 'plain';
+  view.className = tab === 'dan' || tab === 'dae' ? 'fit' + (boardMenu ? ' menu' : '') : 'plain';
   view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : tab === 'settings' ? settingsView() : boardView()));
   if (logOpen) $('#logbox').open = true;
   if (poolTop) $('.pool .items').scrollTop = poolTop;
   renderSelbar();
+  fitBoard();
   const g = $('.gridScroll');
   if (g) {
     if (gridPos) [g.scrollLeft, g.scrollTop] = gridPos;
@@ -57,8 +86,10 @@ function boardView() {
   u.title = '실행 취소 (Ctrl+Z)'; r.title = '다시 실행 (Ctrl+Y)';
 
   const top = el('div', { className: 'toolbar' }, date, name, meetingList(), btn('저장', saveNow, 'primary'),
-    btn('지난 배치 복사', () => go('saved')), el('span', { className: 'grow' }), find, btn('찾기', () => findName(find.value.trim())), u, r);
-  const out = el('div', { className: 'toolbar' }, btn('인쇄', () => window.print()), btn('PNG 저장', () => savePng()), tab === 'dae' ? btn('보이는 구역 PNG', () => savePng(true)) : null, btn('PDF 저장', savePdf));
+    btn('지난 배치 복사', () => go('saved'), 'extra'), el('span', { className: 'grow extra' }), find, btn('찾기', () => findName(find.value.trim()), 'extra'), u, r,
+    btn(boardMenu ? '✕ 닫기' : '☰ 메뉴', () => { boardMenu = !boardMenu; render(); }, 'touchOnly' + (boardMenu ? ' on' : '')));
+  find.classList.add('extra');
+  const out = el('div', { className: 'toolbar extra' }, btn('인쇄', () => window.print()), btn('PNG 저장', () => savePng()), tab === 'dae' ? btn('보이는 구역 PNG', () => { if (boardMenu) { boardMenu = false; render(); } savePng(true); }) : null, btn('PDF 저장', savePdf));
 
   const main = el('div', { className: 'boardCol' }, top);
   if (tab === 'dan') {
@@ -70,9 +101,9 @@ function boardView() {
     const div = el('input', { value: l.dividers.join(', '), placeholder: '14, 24', style: 'width:100px' });
     div.onchange = () => change('dae', '구분선 변경', () => cur().dividers = [...new Set(div.value.split(/[^0-9]+/).map(Number).filter(n => n > 0 && n < cur().cols))].sort((a, b) => a - b));
     out.append(el('span', { className: 'grow' }), el('details', { className: 'gridset' }, el('summary', { textContent: '격자 설정' }), el('div', { className: 'toolbar' }, '칸', cols, '줄', rows, '구분선(칸 뒤)', div)));
-    const toggle = btn('구역 색칠', () => { paint = paint ? null : 'T'; paintAnchor = null; sel = null; render(); }, paint ? 'on' : '');
-    const ins = btn('끼워넣기', () => { insertMode = !insertMode; toast(insertMode ? '사람이 있는 칸에 놓으면 옆으로 밀고 끼워 넣습니다' : '놓으면 서로 자리를 바꿉니다'); render(); }, insertMode ? 'on' : '');
-    const bar = el('div', { className: 'paintbar' }, toggle, ins);
+    const toggle = btn('구역 색칠', () => { paint = paint ? null : 'T'; boardMenu = false; paintAnchor = null; sel = null; render(); }, paint ? 'on' : '');
+    const ins = btn('끼워넣기', () => { insertMode = !insertMode; boardMenu = false; toast(insertMode ? '사람이 있는 칸에 놓으면 옆으로 밀고 끼워 넣습니다' : '놓으면 서로 자리를 바꿉니다'); render(); }, insertMode ? 'on' : '');
+    const bar = el('div', { className: 'paintbar' + (paint || insertMode ? '' : ' extra') }, toggle, ins);
     if (paint) {
       for (const [k, [zname, color]] of [...Object.entries(ZONES), ['none', ['지우기', '#fff']]]) {
         const b = btn('', () => { paint = k; paintAnchor = null; render(); }, paint === k ? 'on' : '');
@@ -125,13 +156,14 @@ function counts() {
 
 function logBox() {
   const rows = state.log.filter(x => x.tab === tab).slice(0, 100);
-  return el('details', { className: 'card', id: 'logbox' }, el('summary', { textContent: `변경 내역 (${rows.length})` }),
+  return el('details', { className: 'card extra', id: 'logbox' }, el('summary', { textContent: `변경 내역 (${rows.length})` }),
     el('ul', { className: 'log' }, rows.map(x => el('li', {},
       el('time', { textContent: new Date(x.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }), String(x.text)))));
 }
 
 function findName(q) {
   search = q;
+  boardMenu = false;
   render();
   if (!q) return;
   const hit = $('.flash');
@@ -459,7 +491,7 @@ function settingsView() {
 }
 
 /* ── 시작 ── */
-function go(name) { tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); pageScroller().scrollTop = 0; }
+function go(name) { tab = name; boardMenu = false; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); pageScroller().scrollTop = 0; }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 document.addEventListener('keydown', e => {
