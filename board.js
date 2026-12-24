@@ -121,23 +121,25 @@ function personItem(p, onclick, drag = false) {
 
 /* ── 찬양단 무대 ── */
 function danSheet(l, live) {
-  const phone = live && isTouchLayout();   // 휴대폰: 화면 높이를 다 쓰고 이름을 세로로 크게
-  const sheet = el('div', { className: phone ? 'sheet phone' : 'sheet' });
+  const phone = live && isTouchLayout();   // 휴대폰: 같은 모양에서 좌우 여백만 줄여 이름표를 크게
+  const sheet = el('div', { className: phone ? 'sheet mini' : 'sheet' });
   const wrap = el('div', { className: 'stageWrap' });
   const min = Math.min(...l.steps.map(s => s.start));
   const end = Math.max(...l.steps.map(s => s.start + s.seats.length * 2));
   const span = Math.max(end - min, 18);
   const pad = (span - (end - min)) / 2;
+  // 이름 세 글자가 이름표 안에 들어가는 글자 크기
+  if (phone) wrap.style.setProperty('--fs', Math.min(3.4, 84 * .94 / (span / 2) / 3.05).toFixed(2) + 'cqw');
   wrap.append(el('div', { className: 'screen', textContent: '무대 · 스크린' }));
   for (let s = 3; s >= 0; s--) {
     const st = l.steps[s];
     const step = el('div', { className: `step s${s + 1}` + (st.on ? '' : ' off') },
       el('span', { className: 'lab', textContent: `${s + 1}단` + (st.on ? '' : ' · 비움') }));
     // 모든 단이 같은 가로 좌표(무대 폭의 13%~87%)를 써야 세로줄이 맞는다
-    const width = [100, 94, 88, 84][s];
-    const left = x => phone ? 100 * x / span : ((13 + 74 * x / span) - (100 - width) / 2) / width * 100;
-    const seats = phone ? el('div', { className: 'seats' }) : step;
-    if (phone) step.append(seats);
+    const width = (phone ? [100, 96.5, 93, 89.5] : [100, 94, 88, 84])[s];
+    const [from, band] = phone ? [9, 84] : [13, 74];
+    const left = x => ((from + band * x / span) - (100 - width) / 2) / width * 100;
+    if (phone) step.style.width = width + '%';
     if (st.on) st.seats.forEach((seat, i) => {
       const ref = `${s}:${i}`;
       const p = seat.p && person(seat.p);
@@ -146,14 +148,14 @@ function danSheet(l, live) {
       const node = el(live ? 'button' : 'div', {
         className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
-        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${phone ? 188 / span : 74 * 1.8 / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${band * (phone ? 1.88 : 1.8) / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
       });
       if (live) {
         node.dataset.slot = ref;
         if (p) { node.dataset.drag = '1'; if (nameHit(p.name, search) && search) node.classList.add('flash'); }
         node.onclick = () => tapSlot(ref);
       }
-      seats.append(node);
+      step.append(node);
     });
     wrap.append(step);
   }

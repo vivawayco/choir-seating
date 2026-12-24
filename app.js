@@ -11,7 +11,6 @@ function fitBoard() {
   const view = $('#view'), col = view.querySelector('.boardCol');
   if (!col) return;
   const sheet = col.querySelector('.sheet'), grid = col.querySelector('.gridScroll');
-  if (sheet?.classList.contains('phone')) return;            // 휴대폰 무대는 스타일이 알아서 채운다
   const target = sheet || grid;
   if (sheet) sheet.style.zoom = '';
   if (grid) { grid.querySelector('.dae').style.removeProperty('--cw'); grid.style.touchAction = ''; }
