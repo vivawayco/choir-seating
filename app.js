@@ -12,7 +12,7 @@ function render() {
   const poolTop = $('.pool .items')?.scrollTop;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   view.className = tab === 'dan' || tab === 'dae' ? '' : 'plain';
-  view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : boardView()));
+  view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : tab === 'settings' ? settingsView() : boardView()));
   if (logOpen) $('#logbox').open = true;
   if (poolTop) $('.pool .items').scrollTop = poolTop;
   renderSelbar();
@@ -400,12 +400,37 @@ async function importBackup(file) {
   } catch (e) { alert('복원하지 못했습니다: ' + e.message); }
 }
 
+/* ── 설정 ── */
+function settingsView() {
+  const input = (autocomplete) => el('input', { type: 'password', autocomplete, required: true });
+  const now = input('current-password'), next = input('new-password'), again = input('new-password');
+  const message = el('p', { className: 'muted' });
+  const submit = el('button', { type: 'submit', className: 'primary', textContent: '비밀번호 바꾸기' });
+  const form = el('form', { className: 'card settings' }, el('h2', { textContent: '비밀번호 변경' }),
+    field('지금 비밀번호', now), field('새 비밀번호', next), field('새 비밀번호 확인', again), message,
+    el('div', { className: 'actions' }, submit));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (next.value.length < 8) return message.textContent = '새 비밀번호는 8자 이상으로 해 주세요.';
+    if (next.value !== again.value) return message.textContent = '새 비밀번호 두 칸이 서로 다릅니다.';
+    submit.disabled = true;
+    message.textContent = '바꾸는 중…';
+    message.textContent = await changePassword(now.value, next.value);
+    if (message.textContent.startsWith('바꿨습니다')) form.reset();
+    submit.disabled = false;
+  };
+  return [form, el('div', { className: 'card settings' }, el('h2', { textContent: '계정' }),
+    el('p', { textContent: user?.email || '인터넷에 연결되면 표시됩니다' }),
+    el('p', { className: 'muted', textContent: '로그아웃하기 전까지 이 기기에서는 로그인이 유지됩니다.' }),
+    el('div', { className: 'actions' }, btn('로그아웃', logout, 'danger')))];
+}
+
 /* ── 시작 ── */
 function go(name) { tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); scrollTo(0, 0); }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 document.addEventListener('keydown', e => {
-  if (dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || (tab !== 'dan' && tab !== 'dae')) return;
+  if (document.body.classList.contains('locked') || dlg.open || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || (tab !== 'dan' && tab !== 'dae')) return;
   if (e.key === 'Escape') { sel = null; paintAnchor = null; render(); }
   else if (e.ctrlKey || e.metaKey) {
     const k = e.key.toLowerCase();

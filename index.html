@@ -11,7 +11,16 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="locked">
+<section id="login">
+  <form id="loginForm" class="card">
+    <h1>배치도 관리</h1>
+    <input id="loginEmail" type="email" placeholder="이메일" autocomplete="username" required>
+    <input id="loginPassword" type="password" placeholder="비밀번호" autocomplete="current-password" required>
+    <button type="submit" class="primary">로그인</button>
+    <p id="loginMsg" class="muted">확인 중…</p>
+  </form>
+</section>
 <header class="top">
   <h1>배치도 관리</h1>
   <nav id="tabs">
@@ -19,8 +28,9 @@
     <button data-tab="dae">찬양대</button>
     <button data-tab="people">인원 관리</button>
     <button data-tab="saved">저장된 배치</button>
+    <button data-tab="settings">설정</button>
   </nav>
-  <button id="cloud" type="button">로그인</button>
+  <button id="cloud" type="button">DB 연결 중…</button>
 </header>
 <main id="view"></main>
 <div id="selbar" hidden></div>

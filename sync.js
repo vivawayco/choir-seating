@@ -20,7 +20,7 @@ function enqueue(job) {
 function setStatus(s) {
   status = s;
   const b = $('#cloud');
-  if (b) b.textContent = !user ? '로그인' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
+  if (b) b.textContent = !user ? 'DB 연결 중…' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
 }
 
 /* save()가 불릴 때마다 */
@@ -66,7 +66,7 @@ async function push() {
 
 async function pull() {
   if (!user) return;
-  if ($('#dlg').open || drag) return;                       // 입력 중에는 바꾸지 않고 다음 기회에
+  if ($('#dlg').open || drag || tab === 'settings') return;                       // 입력 중에는 바꾸지 않고 다음 기회에
   const head = check(await sb.from('choir_doc').select('version').eq('id', 1).maybeSingle());
   if (!head) {
     meta.version = 0; meta.photos = {};
@@ -100,49 +100,84 @@ async function pull() {
   toast(lost ? '다른 기기의 최신 내용을 불러왔습니다. 방금 바꾼 것은 다시 해 주세요.' : '최신 배치를 불러왔습니다');
 }
 
+/* ── 로그인 화면과 로그인 유지 ── */
+function lock(message = '') {
+  user = null; sel = null;
+  if ($('#dlg').open) closeDlg();
+  document.body.classList.add('locked');
+  $('#loginMsg').textContent = message;
+}
+function unlock() {
+  document.body.classList.remove('locked');
+  $('#loginForm').reset();
+}
+
 async function signedIn(account) {
   if (user?.id === account.id) return;
   const res = await sb.from('choir_allowed').select('user_id').maybeSingle();
-  if (res.error) return setStatus('error');
-  if (!res.data) { await sb.auth.signOut(); return alert('이 계정은 배치도를 볼 권한이 없습니다.'); }
+  if (!res.error && !res.data) {
+    await forget();
+    return lock('이 계정은 배치도를 볼 권한이 없습니다.');
+  }
+  // 인터넷이 잠깐 끊긴 경우: 전에 확인된 계정이면 그대로 들여보낸다
+  if (res.error && meta.member !== account.id) return lock('연결하지 못했습니다. 인터넷을 확인하고 다시 로그인해 주세요.');
   user = account;
-  setStatus('off');
+  meta.member = account.id; idbPut('sync-meta', meta);
+  unlock();
+  setStatus(res.error ? 'error' : 'off');
+  if (tab === 'settings') render();
   enqueue(pull);
 }
 
-function cloudDialog() {
-  if (!sb) return alert('데이터베이스에 연결하려면 인터넷이 필요합니다.');
-  if (user) {
-    return openDlg(el('h2', { textContent: '데이터베이스 연결됨' }), el('p', { textContent: user.email }),
-      el('p', { className: 'muted', textContent: '바꾸는 즉시 저장되고 다른 기기에도 나타납니다.' }),
-      el('div', { className: 'actions' }, btn('로그아웃', async () => { await sb.auth.signOut(); closeDlg(); }), btn('닫기', closeDlg, 'primary')));
-  }
-  const email = el('input', { type: 'email', autocomplete: 'username' });
-  const password = el('input', { type: 'password', autocomplete: 'current-password' });
-  const message = el('p', { className: 'muted' });
-  const form = el('form', {}, field('이메일', email), field('비밀번호', password), message,
-    el('div', { className: 'actions' }, btn('취소', closeDlg), el('button', { type: 'submit', className: 'primary', textContent: '로그인' })));
-  form.onsubmit = async e => {
-    e.preventDefault();
-    message.textContent = '확인 중…';
-    const { data, error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: password.value });
-    if (error) return message.textContent = '로그인하지 못했습니다. 이메일과 비밀번호를 확인해 주세요.';
-    closeDlg();
-    signedIn(data.user);
-  };
-  openDlg(el('h2', { textContent: '로그인' }), form);
+/* 이 기기에서만 로그아웃 (같은 계정을 쓰는 다른 기기는 그대로) */
+async function forget() {
+  meta.member = null; await idbPut('sync-meta', meta);
+  await sb?.auth.signOut({ scope: 'local' });
+}
+async function logout() {
+  if (meta.dirty && !confirm('아직 데이터베이스에 저장하지 못한 변경이 있습니다. 그래도 로그아웃할까요?')) return;
+  clearTimeout(pushTimer);
+  await forget();
+  tab = 'dan'; render();
+  lock('로그아웃했습니다.');
+}
+
+async function changePassword(current, next) {
+  if (!user || !sb) return '인터넷에 연결된 뒤에 다시 해 주세요.';
+  const checked = await sb.auth.signInWithPassword({ email: user.email, password: current });
+  if (checked.error) return '지금 비밀번호가 맞지 않습니다.';
+  const { error } = await sb.auth.updateUser({ password: next });
+  if (error) return error.code === 'same_password' ? '지금과 다른 비밀번호를 넣어 주세요.' : '바꾸지 못했습니다: ' + error.message;
+  return '바꿨습니다. 다음 로그인부터 새 비밀번호를 쓰세요.';
+}
+
+async function login(e) {
+  e.preventDefault();
+  if (!sb) return $('#loginMsg').textContent = '인터넷에 연결한 뒤 새로고침해 주세요.';
+  $('#loginMsg').textContent = '확인 중…';
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('#loginEmail').value.trim(), password: $('#loginPassword').value });
+  if (error) return $('#loginMsg').textContent = '로그인하지 못했습니다. 이메일과 비밀번호를 확인해 주세요.';
+  await signedIn(data.user);
 }
 
 async function startCloud() {
   meta = (await dbGet('sync-meta')) || meta;
-  $('#cloud').onclick = cloudDialog;
-  if (!sb) return;
+  $('#loginForm').onsubmit = login;
+  $('#cloud').onclick = () => { if (tab !== 'settings') go('settings'); };
+  // 전에 로그인한 기기는 연결을 기다리지 않고 바로 화면을 연다
+  if (meta.member) unlock();
+  if (!sb) { if (!meta.member) lock('인터넷에 연결한 뒤 새로고침해 주세요.'); return; }
   // 콜백 안에서 바로 DB를 부르면 멈추므로 한 박자 뒤에 처리한다
   sb.auth.onAuthStateChange((event, session) => setTimeout(() => {
-    if (event === 'SIGNED_OUT') { user = null; setStatus('off'); }
-    else if (session) signedIn(session.user);
+    if (session) signedIn(session.user);
+    else if (event === 'SIGNED_OUT') { if (!document.body.classList.contains('locked')) lock('다시 로그인해 주세요.'); }
+    else if (event === 'INITIAL_SESSION' && (navigator.onLine || !meta.member)) lock();
   }));
-  const refresh = () => { if (user && document.visibilityState === 'visible') enqueue(pull); };
+  const refresh = () => {
+    if (document.visibilityState !== 'visible') return;
+    if (user) enqueue(pull);
+    else if (meta.member) sb.auth.getSession().then(({ data }) => data.session && signedIn(data.session.user));
+  };
   document.addEventListener('visibilitychange', refresh);
   addEventListener('online', refresh);
   setInterval(refresh, 20000);
