@@ -8,7 +8,7 @@ function render() {
   const view = $('#view');
   const grid = $('.gridScroll');
   if (grid) gridPos = [grid.scrollLeft, grid.scrollTop];
-  const y = scrollY;
+  const y = pageScroller().scrollTop;
   const logOpen = $('#logbox')?.open;
   const poolTop = $('.pool .items')?.scrollTop;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -27,7 +27,7 @@ function render() {
       g.scrollLeft = (mid / cur().cols) * g.scrollWidth - g.clientWidth / 2;
     }
   }
-  scrollTo(0, y);
+  pageScroller().scrollTop = y;
 }
 
 function renderSelbar() {
@@ -459,7 +459,7 @@ function settingsView() {
 }
 
 /* ── 시작 ── */
-function go(name) { tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); scrollTo(0, 0); }
+function go(name) { tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); pageScroller().scrollTop = 0; }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 document.addEventListener('keydown', e => {

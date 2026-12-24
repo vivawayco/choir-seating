@@ -68,6 +68,7 @@ function select(options, value) {
 }
 
 const dlg = $('#dlg');
+const pageScroller = () => getComputedStyle($('#view')).overflowY === 'auto' ? $('#view') : document.scrollingElement;
 function openDlg(...nodes) { dlg.replaceChildren(...nodes); if (!dlg.open) dlg.showModal(); }
 const closeDlg = () => dlg.close();
 

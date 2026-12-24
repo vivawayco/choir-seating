@@ -187,3 +187,12 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   #view{padding-bottom:90px}
   #selbar{bottom:14px;width:max-content;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
 }
+
+/* 휴대폰·태블릿: 화면은 고정하고 가운데 내용만 움직인다 (아래로 밀어도 끌려 내려오거나 새로고침되지 않음) */
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  html,body{overscroll-behavior:none}
+  body:not(.locked){position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
+  body:not(.locked)>header{flex:none}
+  body:not(.locked)>#view{flex:1;min-height:0;overflow:auto;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
+  .picklist,dialog{overscroll-behavior:contain}
+}

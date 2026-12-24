@@ -283,7 +283,7 @@ setInterval(() => {
     if (y > b.top && y < b.bottom) grid.scrollLeft += x > b.right - 40 ? 14 : x < b.left + 60 ? -14 : 0;
     grid.scrollTop += y > b.bottom - 30 && y < b.bottom ? 10 : y < b.top + 30 && y > b.top ? -10 : 0;
   }
-  if (y < 110) scrollBy(0, -10); else if (y > innerHeight - 40) scrollBy(0, 10);
+  if (y < 110) pageScroller().scrollTop -= 10; else if (y > innerHeight - 40) pageScroller().scrollTop += 10;
   moveDrag(x, y);
 }, 30);
 function endDrag(commit) {
