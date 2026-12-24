@@ -57,7 +57,7 @@ function boardView() {
 
   const top = el('div', { className: 'toolbar' }, date, name, meetingList(), btn('저장', saveNow, 'primary'),
     btn('지난 배치 복사', () => go('saved')), el('span', { className: 'grow' }), find, btn('찾기', () => findName(find.value.trim())), u, r);
-  const out = el('div', { className: 'toolbar' }, btn('인쇄', () => window.print()), btn('PNG 저장', savePng), btn('PDF 저장', savePdf));
+  const out = el('div', { className: 'toolbar' }, btn('인쇄', () => window.print()), btn('PNG 저장', () => savePng()), tab === 'dae' ? btn('보이는 구역 PNG', () => savePng(true)) : null, btn('PDF 저장', savePdf));
 
   const main = el('div', { className: 'boardCol' }, top);
   if (tab === 'dan') {

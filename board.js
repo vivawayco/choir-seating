@@ -178,15 +178,16 @@ function stepSettings() {
 }
 
 /* ── 찬양대 격자 ── */
-function daeGrid(l, live) {
-  const g = el('div', { className: 'dae', style: `grid-template-columns:${live ? 'auto ' : ''}repeat(${l.cols},var(--cw))` });
-  const edge = c => (c === 0 ? ' first' : '') + (l.dividers.includes(c + 1) ? ' div' : '');
-  for (let r = 0; r < l.rows; r++) {
+function daeGrid(l, live, view) {
+  const { r0, r1, c0, c1 } = view || { r0: 0, r1: l.rows - 1, c0: 0, c1: l.cols - 1 };   // view: 일부만 그릴 때
+  const g = el('div', { className: 'dae', style: `grid-template-columns:${live ? 'auto ' : ''}repeat(${c1 - c0 + 1},var(--cw))` });
+  const edge = c => (c === c0 ? ' first' : '') + (l.dividers.includes(c + 1) ? ' div' : '');
+  for (let r = r0; r <= r1; r++) {
     if (live) g.append(el('div', { className: 'rowtool' }, btn('◀', () => shiftRow(r, -1)), btn('▶', () => shiftRow(r, 1))));
-    for (let c = 0; c < l.cols; c++) {
+    for (let c = c0; c <= c1; c++) {
       const ref = `${r},${c}`;
       const p = l.cells[ref] && person(l.cells[ref]);
-      const node = el('div', { className: 'cell' + edge(c) + (r === 0 ? ' top' : '') + (live && sel?.ref === ref ? ' sel' : ''), style: l.zones[ref] ? `background:${ZONES[l.zones[ref]]?.[1] || '#fff'}` : '' });
+      const node = el('div', { className: 'cell' + edge(c) + (r === r0 ? ' top' : '') + (live && sel?.ref === ref ? ' sel' : ''), style: l.zones[ref] ? `background:${ZONES[l.zones[ref]]?.[1] || '#fff'}` : '' });
       if (p) {
         node.append(p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' })
           : el('span', { className: 'ph', textContent: p.name.slice(-2), style: `background:${GENDER_COLOR[p.gender]}` }),
@@ -205,7 +206,7 @@ function daeGrid(l, live) {
     }
   }
   if (live) g.append(el('div', { className: 'rowtool' }));
-  for (let c = 0; c < l.cols; c++) g.append(el('div', { className: 'colno' + edge(c), textContent: c + 1 }));
+  for (let c = c0; c <= c1; c++) g.append(el('div', { className: 'colno' + edge(c), textContent: c + 1 }));
   return g;
 }
 
@@ -321,33 +322,49 @@ document.addEventListener('dragstart', e => e.preventDefault());
 document.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
 
 /* ── 출력 ── */
-function printable() {
+/* 지금 격자 화면에 보이는 칸의 범위 (칸의 가운데가 보이면 포함) */
+function visibleRange() {
+  const scroller = $('.gridScroll');
+  if (!scroller) return null;
+  const box = scroller.getBoundingClientRect();
+  const left = box.left + (scroller.querySelector('.rowtool')?.offsetWidth || 0);   // 왼쪽 화살표 칸에 가린 곳은 제외
+  const seen = [...scroller.querySelectorAll('.cell[data-slot]')].filter(n => {
+    const b = n.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2;
+    return x > left && x < box.right && y > box.top && y < box.bottom;
+  }).map(n => n.dataset.slot.split(',').map(Number));
+  if (!seen.length) return null;
+  const rows = seen.map(s => s[0]), cols = seen.map(s => s[1]);
+  return { r0: Math.min(...rows), r1: Math.max(...rows), c0: Math.min(...cols), c1: Math.max(...cols) };
+}
+function printable(view) {
   const l = cur();
   const box = el('div', {}, el('h1', { textContent: `${layoutTitle(l)}` }),
-    el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}`, style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
+    el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}` + (view ? ` · ${view.c0 + 1}~${view.c1 + 1}번 칸` : ''), style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
   if (tab === 'dan') box.append(danSheet(l, false));
-  else box.append(daeGrid(l, false), zoneLegend(l));
+  else box.append(daeGrid(l, false, view), zoneLegend(l));
   return box;
 }
-async function capture() {
+async function capture(view) {
   if (!window.html2canvas) throw new Error('인터넷 연결이 필요합니다');
-  const box = printable(); box.className = 'exportRoot';
+  const box = printable(view); box.className = 'exportRoot' + (view ? ' part' : '');
   document.body.append(box);
   try {
     await document.fonts.ready;
     await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => { })));
     // 휴대폰(특히 아이폰)은 그림이 너무 크면 만들지 못하므로 넓이를 제한
-    const scale = Math.min(1.5, Math.sqrt(12e6 / (box.scrollWidth * box.scrollHeight)));
-    return await html2canvas(box, { scale, backgroundColor: '#ffffff', windowWidth: Math.max(1600, box.scrollWidth) });
+    const scale = Math.min(view ? 3 : 1.5, Math.sqrt(12e6 / (box.scrollWidth * box.scrollHeight)));
+    return await html2canvas(box, { scale, backgroundColor: '#ffffff', windowWidth: Math.max(1600, box.scrollWidth) });   // 일부만이면 더 크게 뽑는다
   } finally { box.remove(); }
 }
 const fileBase = () => `${cur().date}_${cur().name}_${tab === 'dan' ? '찬양단' : '찬양대'}`.replace(/[\\/:*?"<>|]/g, '-');
-async function savePng() {
+async function savePng(part) {
   const phone = matchMedia('(pointer: coarse)').matches;
   try {
     if (phone) toast('이미지를 만드는 중…');
-    const name = fileBase() + '.png';
-    const canvas = await capture();
+    const view = part ? visibleRange() : null;
+    if (part && !view) return toast('배치도가 화면에 보이게 한 뒤 눌러 주세요');
+    const name = fileBase() + (view ? `_${view.c0 + 1}-${view.c1 + 1}번` : '') + '.png';
+    const canvas = await capture(view);
     const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
     if (!blob) throw new Error('이미지가 너무 큽니다');
     if (phone) photoDialog(blob, name, canvas.toDataURL('image/png')); else download(blob, name);
