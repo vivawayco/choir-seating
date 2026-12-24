@@ -1,0 +1,371 @@
+/* 찬양단·찬양대 배치 화면: 그리기, 끌어 놓기, 두 번 눌러 바꾸기, 출력 */
+let tab = 'dan';
+let sel = null;                 // {pid} 미배치 목록에서 고른 사람 | {ref} 고른 자리
+let paint = null;               // 구역 색칠: null 또는 'T'|'B'|'S'|'A'|'none'
+let paintAnchor = null;
+let insertMode = false;
+let search = '';
+
+/* ── 자리 다루기 (두 배치 공통) ── */
+const cur = () => state.current[tab];
+function getAt(ref) {
+  if (tab === 'dae') return cur().cells[ref] || null;
+  const [s, i] = ref.split(':').map(Number);
+  return cur().steps[s].seats[i].p;
+}
+function setAt(ref, pid) {
+  if (tab === 'dae') { if (pid) cur().cells[ref] = pid; else delete cur().cells[ref]; return; }
+  const [s, i] = ref.split(':').map(Number);
+  cur().steps[s].seats[i].p = pid || null;
+}
+const slotOf = ref => { const [s, i] = ref.split(':').map(Number); return cur().steps[s].seats[i]; };
+const isBlocked = ref => tab === 'dan' && (slotOf(ref).k === 'gap' || !cur().steps[ref.split(':')[0]].on);
+function allRefs() {
+  if (tab === 'dae') return Object.keys(cur().cells);
+  return cur().steps.flatMap((st, s) => st.on ? st.seats.map((_, i) => `${s}:${i}`) : []);
+}
+const placedIds = () => new Set(allRefs().map(getAt).filter(id => id && person(id)));
+function refName(ref) {
+  if (tab === 'dae') { const [r, c] = ref.split(',').map(Number); return `${r + 1}번째 줄 ${c + 1}번 칸`; }
+  const [s, i] = ref.split(':').map(Number);
+  return `${s + 1}단 ${i + 1}번`;
+}
+const pname = id => person(id)?.name || '빈자리';
+
+/* 같은 줄에서 옆 사람들을 한 칸씩 밀고 끼워 넣는다 */
+function insertAt(ref, pid, fromRef) {
+  const [r, c] = ref.split(',').map(Number);
+  const l = cur();
+  if (fromRef) delete l.cells[fromRef];
+  const at = i => `${r},${i}`;
+  let end = c; while (end < l.cols && l.cells[at(end)]) end++;
+  if (end < l.cols) { for (let i = end; i > c; i--) l.cells[at(i)] = l.cells[at(i - 1)]; l.cells[at(c)] = pid; return true; }
+  let start = c; while (start >= 0 && l.cells[at(start)]) start--;
+  if (start >= 0) { for (let i = start; i < c; i++) l.cells[at(i)] = l.cells[at(i + 1)]; l.cells[at(c)] = pid; return true; }
+  return false;
+}
+
+/* 사람(pid) 또는 자리(ref)를 목적지 자리에 놓는다 */
+function moveTo(src, to) {
+  if (isBlocked(to)) { toast('비움 자리입니다. 자리를 눌러 종류를 바꿀 수 있어요.'); return; }
+  const pid = src.pid || getAt(src.ref);
+  if (!pid || src.ref === to) return;
+  const other = getAt(to);
+  if (insertMode && tab === 'dae' && other) {
+    const before = JSON.stringify(cur().cells);
+    change(tab, `${pname(pid)} ${refName(to)}에 끼워넣기`, () => {
+      if (!insertAt(to, pid, src.ref)) { cur().cells = JSON.parse(before); toast('이 줄에는 빈칸이 없습니다'); }
+    });
+    return;
+  }
+  const text = other ? (src.ref ? `${pname(pid)} ↔ ${pname(other)} 교체` : `${pname(other)} → ${pname(pid)}(으)로 교체`)
+    : `${pname(pid)} ${refName(to)}(으)로 ${src.ref ? '이동' : '배치'}`;
+  change(tab, text, () => {
+    if (src.ref) setAt(src.ref, other);
+    setAt(to, pid);
+  });
+}
+function removeFrom(ref) {
+  const id = getAt(ref);
+  if (id) change(tab, `${pname(id)} 자리에서 빼기`, () => setAt(ref, null));
+}
+
+/* 자리를 눌렀을 때 */
+function tapSlot(ref) {
+  if (paint) return;
+  if (sel) {
+    const src = sel;
+    if (src.ref === ref) { sel = null; return render(); }
+    if (isBlocked(ref)) return toast('비움 자리입니다');
+    sel = null; moveTo(src, ref); render();
+  } else if (getAt(ref) && person(getAt(ref))) { sel = { ref }; render(); }
+  else picker(ref);
+}
+function tapPool(pid) {
+  if (sel?.ref && getAt(sel.ref)) { const to = sel.ref; sel = null; moveTo({ pid }, to); }
+  else sel = sel?.pid === pid ? null : { pid };
+  render();
+}
+
+/* 빈 자리를 눌렀을 때: 검색해서 고르기 + 자리 종류 바꾸기 */
+function picker(ref) {
+  const placed = placedIds();
+  const q = el('input', { type: 'search', placeholder: '이름 · 초성 검색', style: 'width:100%' });
+  const list = el('div', { className: 'picklist' });
+  const found = () => state.people.filter(p => inTeam(p, tab) && p.active && !placed.has(p.id) && nameHit(p.name, q.value.trim()))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+  const choose = p => { closeDlg(); moveTo({ pid: p.id }, ref); };
+  const draw = () => list.replaceChildren(...found().map(p => personItem(p, () => choose(p))),
+    ...(found().length ? [] : [el('p', { className: 'muted', textContent: '고를 수 있는 미배치 인원이 없습니다.' })]));
+  q.oninput = draw;
+  q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && found()[0]) choose(found()[0]); };
+  draw();
+  const kinds = tab === 'dan' ? [['seat', '일반 자리'], ['leader', '리더 자리'], ['gap', '비움 자리']]
+    .filter(([k]) => k !== slotOf(ref).k)
+    .map(([k, t]) => btn(t + '로', () => { closeDlg(); change(tab, `${refName(ref)} ${t}로 변경`, () => { slotOf(ref).k = k; if (k === 'gap') slotOf(ref).p = null; }); })) : [];
+  const gap = tab === 'dan' && slotOf(ref).k === 'gap';
+  openDlg(el('h2', { textContent: refName(ref) }), gap ? el('p', { textContent: '비움 자리입니다.' }) : el('div', {}, q, list),
+    el('div', { className: 'actions' }, kinds, btn('닫기', closeDlg)));
+}
+
+/* ── 사람 표시 ── */
+const thumb = (p, cls = 'ph') => p.photo ? el('img', { className: cls, src: p.photo, alt: '' }) : el('span', { className: cls });
+const partText = (p, t = tab) => t === 'dae' ? (DAE_PARTS[p.daePart] || '') : (p.danPart || '');
+function personItem(p, onclick, drag = false) {
+  return el('button', { type: 'button', className: 'person' + (sel?.pid === p.id ? ' sel' : ''), onclick, style: `--c:${GENDER_COLOR[p.gender]}`, data: drag ? { drag: '1', pid: p.id } : {} },
+    thumb(p), el('b', { textContent: p.name }), el('small', { textContent: partText(p) }));
+}
+
+/* ── 찬양단 무대 ── */
+function danSheet(l, live) {
+  const sheet = el('div', { className: 'sheet' });
+  const wrap = el('div', { className: 'stageWrap' });
+  const min = Math.min(...l.steps.map(s => s.start));
+  const end = Math.max(...l.steps.map(s => s.start + s.seats.length * 2));
+  const span = Math.max(end - min, 18);
+  const pad = (span - (end - min)) / 2;
+  wrap.append(el('div', { className: 'screen', textContent: '무대 · 스크린' }));
+  for (let s = 3; s >= 0; s--) {
+    const st = l.steps[s];
+    const step = el('div', { className: `step s${s + 1}` + (st.on ? '' : ' off') },
+      el('span', { className: 'lab', textContent: `${s + 1}단` + (st.on ? '' : ' · 비움') }));
+    // 모든 단이 같은 가로 좌표(무대 폭의 13%~87%)를 써야 세로줄이 맞는다
+    const width = [100, 94, 88, 84][s];
+    const left = x => ((13 + 74 * x / span) - (100 - width) / 2) / width * 100;
+    if (st.on) st.seats.forEach((seat, i) => {
+      const ref = `${s}:${i}`;
+      const p = seat.p && person(seat.p);
+      const lead = seat.k === 'leader';
+      const gap = seat.k === 'gap';
+      const node = el(live ? 'button' : 'div', {
+        className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
+        textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
+        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${74 * 1.8 / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+      });
+      if (live) {
+        node.dataset.slot = ref;
+        if (p) { node.dataset.drag = '1'; if (nameHit(p.name, search) && search) node.classList.add('flash'); }
+        node.onclick = () => tapSlot(ref);
+      }
+      step.append(node);
+    });
+    wrap.append(step);
+  }
+  const dot = (c, t) => el('span', {}, el('i', { style: `background:${c};width:22px` }), t);
+  wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '남성'), dot('var(--female)', '여성'), dot('var(--leader)', '리더 자리')),
+    el('div', { className: 'audience', textContent: '▼ 관객석(정면) ▼' }));
+  sheet.append(wrap);
+  return sheet;
+}
+
+function stepSettings() {
+  return el('div', { className: 'stepset' }, cur().steps.map((st, s) => {
+    const name = `${s + 1}단`;
+    const on = el('input', { type: 'checkbox', checked: st.on });
+    on.onchange = () => change('dan', `${name} ${on.checked ? '사용' : '비움'}`, () => {
+      const x = cur().steps[s]; x.on = on.checked;
+      if (!x.on) x.seats.forEach(seat => seat.p = null);
+    });
+    const count = d => change('dan', `${name} 인원수 ${d > 0 ? '늘림' : '줄임'}`, () => {
+      const seats = cur().steps[s].seats;
+      if (d > 0 && seats.length < MAX_STEP_SEATS) seats.push(slot());
+      if (d < 0 && seats.length > 1) seats.pop();
+    });
+    const nudge = d => change('dan', `${name} 위치 이동`, () => { const x = cur().steps[s]; x.start = Math.max(-20, Math.min(20, x.start + d)); });
+    return el('div', {}, el('label', {}, on, ` ${name}`), btn('−', () => count(-1)), `${st.seats.filter(x => x.k !== 'gap').length}명`, btn('＋', () => count(1)),
+      btn('◀', () => nudge(-1)), btn('▶', () => nudge(1)));
+  }));
+}
+
+/* ── 찬양대 격자 ── */
+function daeGrid(l, live) {
+  const g = el('div', { className: 'dae', style: `grid-template-columns:${live ? 'auto ' : ''}repeat(${l.cols},var(--cw))` });
+  const edge = c => (c === 0 ? ' first' : '') + (l.dividers.includes(c + 1) ? ' div' : '');
+  for (let r = 0; r < l.rows; r++) {
+    if (live) g.append(el('div', { className: 'rowtool' }, btn('◀', () => shiftRow(r, -1)), btn('▶', () => shiftRow(r, 1))));
+    for (let c = 0; c < l.cols; c++) {
+      const ref = `${r},${c}`;
+      const p = l.cells[ref] && person(l.cells[ref]);
+      const node = el('div', { className: 'cell' + edge(c) + (r === 0 ? ' top' : '') + (live && sel?.ref === ref ? ' sel' : ''), style: l.zones[ref] ? `background:${ZONES[l.zones[ref]]?.[1] || '#fff'}` : '' });
+      if (p) {
+        node.append(p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' })
+          : el('span', { className: 'ph', textContent: p.name.slice(-2), style: `background:${GENDER_COLOR[p.gender]}` }),
+          el('span', { className: 'nm', textContent: p.name }));
+      }
+      if (live) {
+        node.dataset.slot = ref;
+        node.tabIndex = 0;
+        if (paint) node.dataset.drag = '1';
+        else if (p) node.dataset.drag = '1';
+        if (p && search && nameHit(p.name, search)) node.classList.add('flash');
+        node.onclick = () => paint ? paintTap(ref) : tapSlot(ref);
+        node.onkeydown = e => { if (e.key === 'Enter') node.click(); };
+      }
+      g.append(node);
+    }
+  }
+  if (live) g.append(el('div', { className: 'rowtool' }));
+  for (let c = 0; c < l.cols; c++) g.append(el('div', { className: 'colno' + edge(c), textContent: c + 1 }));
+  return g;
+}
+
+function shiftRow(r, d) {
+  const l = cur();
+  const cols = Object.keys(l.cells).filter(k => k.startsWith(r + ',')).map(k => Number(k.split(',')[1]));
+  if (!cols.length) return toast('이 줄에는 사람이 없습니다');
+  if (cols.some(c => c + d < 0 || c + d >= l.cols)) return toast('더 밀 수 없습니다');
+  sel = null;
+  change('dae', `${r + 1}번째 줄 ${d < 0 ? '왼쪽' : '오른쪽'}으로 밀기`, () => {
+    const moved = cols.map(c => [c, cur().cells[`${r},${c}`]]);
+    cols.forEach(c => delete cur().cells[`${r},${c}`]);
+    moved.forEach(([c, id]) => cur().cells[`${r},${c + d}`] = id);
+  });
+}
+
+/* 구역 색칠 */
+function rect(a, b) {
+  const [r1, c1] = a.split(',').map(Number), [r2, c2] = b.split(',').map(Number);
+  const out = [];
+  for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++)
+    for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) out.push(`${r},${c}`);
+  return out;
+}
+const preview = refs => document.querySelectorAll('.cell[data-slot]').forEach(n => n.classList.toggle('painting', refs.includes(n.dataset.slot)));
+function applyPaint(refs) {
+  paintAnchor = null;
+  const name = paint === 'none' ? '지움' : ZONES[paint][0];
+  change('dae', `구역 색 ${name} (${refs.length}칸)`, () => refs.forEach(k => { if (paint === 'none') delete cur().zones[k]; else cur().zones[k] = paint; }));
+  preview([]);
+}
+function paintTap(ref) {
+  if (paintAnchor) return applyPaint(rect(paintAnchor, ref));
+  paintAnchor = ref; preview([ref]);
+  toast('반대쪽 끝 칸을 누르세요 (같은 칸을 다시 누르면 한 칸만)');
+}
+
+/* ── 끌어 놓기: 마우스는 바로, 손가락은 길게 눌러서 (짧게 밀면 화면 스크롤) ── */
+let drag = null, swallowClick = false;
+function startDrag() {
+  drag.active = true;
+  if (!drag.paint) {
+    const id = drag.src.pid || getAt(drag.src.ref);
+    drag.ghost = el('div', { className: 'ghost', textContent: pname(id) });
+    document.body.append(drag.ghost);
+  }
+  if (drag.touch) navigator.vibrate?.(30);
+  moveDrag(drag.x, drag.y);
+}
+function targetAt(x, y) {
+  const hit = document.elementFromPoint(x, y);
+  return { slot: hit?.closest('[data-slot]'), pool: hit?.closest('.pool') };
+}
+function moveDrag(x, y) {
+  const { slot, pool } = targetAt(x, y);
+  if (drag.paint) { if (slot) { drag.to = slot.dataset.slot; preview(rect(drag.src.ref, drag.to)); } }
+  else {
+    drag.ghost.style.left = x + 'px'; drag.ghost.style.top = y + 'px';
+    document.querySelectorAll('.drop').forEach(n => n.classList.remove('drop'));
+    (slot || (drag.src.ref && pool))?.classList.add('drop');
+  }
+}
+/* 화면이나 격자 가장자리로 끌고 가면 자동으로 스크롤 */
+setInterval(() => {
+  if (!drag?.active) return;
+  const { x, y } = drag;
+  if (targetAt(x, y).pool) return;
+  const grid = $('.gridScroll');
+  if (grid) {
+    const b = grid.getBoundingClientRect();
+    if (y > b.top && y < b.bottom) grid.scrollLeft += x > b.right - 40 ? 14 : x < b.left + 60 ? -14 : 0;
+    grid.scrollTop += y > b.bottom - 30 && y < b.bottom ? 10 : y < b.top + 30 && y > b.top ? -10 : 0;
+  }
+  if (y < 110) scrollBy(0, -10); else if (y > innerHeight - 40) scrollBy(0, 10);
+  moveDrag(x, y);
+}, 30);
+function endDrag(commit) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  clearTimeout(d.timer);
+  d.ghost?.remove();
+  document.querySelectorAll('.drop').forEach(n => n.classList.remove('drop'));
+  if (!d.active) return;
+  swallowClick = true; setTimeout(() => swallowClick = false, 80);
+  if (d.paint) { if (commit && d.to && d.to !== d.src.ref) applyPaint(rect(d.src.ref, d.to)); else preview([]); return; }
+  if (!commit) return;
+  const { slot, pool } = targetAt(d.x, d.y);
+  sel = null;
+  if (slot) moveTo(d.src, slot.dataset.slot);
+  else if (pool && d.src.ref) removeFrom(d.src.ref);
+  render();
+}
+document.addEventListener('pointerdown', e => {
+  const node = e.target.closest('[data-drag]');
+  if (!node || e.button > 0) return;
+  const src = node.dataset.pid ? { pid: node.dataset.pid } : { ref: node.dataset.slot };
+  drag = { src, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, touch: e.pointerType !== 'mouse', id: e.pointerId, paint: !!paint && !!node.dataset.slot };
+  if (drag.touch) drag.timer = setTimeout(startDrag, 260);
+});
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.active) return moveDrag(e.clientX, e.clientY);
+  const far = Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy);
+  if (drag.touch) { if (far > 10) endDrag(false); }      // 스크롤하려는 손짓
+  else if (far > 5) startDrag();
+});
+document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
+document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
+document.addEventListener('touchmove', e => { if (drag?.active) e.preventDefault(); }, { passive: false });
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
+document.addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+
+/* ── 출력 ── */
+function printable() {
+  const l = cur();
+  const box = el('div', {}, el('h1', { textContent: `${layoutTitle(l)}` }),
+    el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}`, style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
+  if (tab === 'dan') box.append(danSheet(l, false));
+  else box.append(daeGrid(l, false), zoneLegend(l));
+  return box;
+}
+async function capture() {
+  if (!window.html2canvas) throw new Error('인터넷 연결이 필요합니다');
+  const box = printable(); box.className = 'exportRoot';
+  document.body.append(box);
+  try {
+    await document.fonts.ready;
+    await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => { })));
+    return await html2canvas(box, { scale: 1.5, backgroundColor: '#ffffff', windowWidth: Math.max(1600, box.scrollWidth) });
+  } finally { box.remove(); }
+}
+const fileBase = () => `${cur().date}_${cur().name}_${tab === 'dan' ? '찬양단' : '찬양대'}`.replace(/[\\/:*?"<>|]/g, '-');
+async function savePng() {
+  try { (await capture()).toBlob(b => download(b, fileBase() + '.png'), 'image/png'); }
+  catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
+}
+async function savePdf() {
+  try {
+    if (!window.jspdf) throw new Error('인터넷 연결이 필요합니다');
+    const c = await capture();
+    const pdf = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+    const k = Math.min(281 / c.width, 194 / c.height);
+    pdf.addImage(c.toDataURL('image/jpeg', .93), 'JPEG', (297 - c.width * k) / 2, (210 - c.height * k) / 2, c.width * k, c.height * k);
+    pdf.save(fileBase() + '.pdf');
+  } catch (e) { alert('PDF를 만들지 못했습니다: ' + e.message); }
+}
+function fillPrintArea() {
+  if (tab !== 'dan' && tab !== 'dae') return;
+  const area = $('#printArea');
+  const box = printable();
+  area.replaceChildren(box);
+  area.style.cssText = 'display:block;position:fixed;left:-20000px;top:0;width:max-content;zoom:1';
+  const zoom = Math.min(1, 1040 / box.scrollWidth, 700 / box.scrollHeight);
+  area.style.cssText = `zoom:${zoom}`;
+}
+window.addEventListener('beforeprint', fillPrintArea);
+
+function zoneLegend(l) {
+  const used = new Set(Object.values(l.zones));
+  return el('div', { className: 'legend' }, Object.entries(ZONES).filter(([k]) => used.has(k)).map(([, [name, color]]) => el('span', {}, el('i', { style: `background:${color};width:22px` }), name)));
+}

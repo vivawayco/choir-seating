@@ -2,6 +2,10 @@
 *
 !.gitignore
 !index.html
+!style.css
+!core.js
+!board.js
+!app.js
 !manifest.webmanifest
 !sw.js
 !icon-180.png

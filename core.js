@@ -1,0 +1,176 @@
+/* 데이터, 저장, 공통 도우미 */
+const $ = s => document.querySelector(s);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const DAE_PARTS = { S: '소프라노', A: '알토', T: '테너', B: '베이스' };
+const ZONES = { T: ['테너', '#d5d3ea'], B: ['베이스', '#fde0cc'], S: ['소프라노', '#fff3b8'], A: ['알토', '#ebd6ee'] };
+const GENDER_COLOR = { M: '#143854', F: '#d9547a' };
+const MAX_STEP_SEATS = 20;
+
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'data') Object.assign(n.dataset, v);
+    else if (k === 'style') n.style.cssText = v;
+    else n[k] = v;
+  }
+  n.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false));
+  return n;
+}
+const btn = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
+const field = (label, input) => el('div', { className: 'field' }, el('label', { textContent: label }), input);
+function select(options, value) {
+  const s = el('select');
+  for (const [v, t] of options) s.append(el('option', { value: v, textContent: t }));
+  s.value = value;
+  return s;
+}
+
+const dlg = $('#dlg');
+function openDlg(...nodes) { dlg.replaceChildren(...nodes); if (!dlg.open) dlg.showModal(); }
+const closeDlg = () => dlg.close();
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, 2600);
+}
+
+/* ── 날짜·이름 ── */
+function isoDate(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function nextSunday() { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return isoDate(d); }
+const shortDate = iso => iso ? `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}` : '';
+const layoutTitle = l => `${shortDate(l.date)} ${l.name} 배치도`.trim();
+
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const initials = s => [...s].map(c => { const n = c.charCodeAt(0) - 0xAC00; return n >= 0 && n < 11172 ? CHO[Math.floor(n / 588)] : c; }).join('');
+const nameHit = (name, q) => !q || name.includes(q) || initials(name).includes(q);
+
+/* ── 기본 배치 ── */
+const slot = (p = null, k = 'seat') => ({ p, k });
+function emptyDan() {
+  const seats = n => Array.from({ length: n }, () => slot());
+  const s3 = seats(8); s3[3].k = 'leader';
+  const s2 = seats(9); s2[3].k = s2[4].k = 'gap';
+  const s1 = seats(7); s1[4].k = 'gap';
+  // start: 반 칸 단위 위치. 1·3단은 짝수(같은 세로줄), 2단은 홀수(엇갈림)
+  return {
+    date: nextSunday(), name: '주일 낮예배',
+    steps: [{ on: true, start: -2, seats: s1 }, { on: true, start: -1, seats: s2 }, { on: true, start: 0, seats: s3 }, { on: false, start: 2, seats: seats(6) }]
+  };
+}
+function emptyDae() {
+  const zones = {};
+  const fill = (r, from, to, z) => { for (let c = from; c <= to; c++) zones[`${r},${c - 1}`] = z; };
+  fill(0, 1, 18, 'T'); fill(0, 19, 37, 'B');
+  fill(1, 1, 14, 'T'); fill(1, 15, 23, 'S'); fill(1, 24, 32, 'A'); fill(1, 33, 38, 'B');
+  for (let r = 2; r < 5; r++) { fill(r, 1, 22, 'S'); fill(r, 23, 38, 'A'); }
+  return { date: nextSunday(), name: '기도회', cols: 38, rows: 5, cells: {}, zones, dividers: [14, 24] };
+}
+
+/* 처음 실행할 때의 찬양단 예시 */
+function seed() {
+  const s = { v: 2, people: [], current: { dan: emptyDan(), dae: emptyDae() }, saved: [], log: [] };
+  const rows = [
+    '남하나M 남두리M 여하나F 여두리F - 여세나F 여네오F',
+    '남세나M 남네오M 여다솜F - - 여여울F 여아라F 남다섯M 남여섯M',
+    '남일곱M 여보라F 여초롱F - 여나래F 여새봄F 남여덟M 남아홉M'
+  ];
+  rows.forEach((line, i) => line.split(' ').forEach((t, j) => {
+    if (t === '-') return;
+    const p = { id: uid() + i + j, name: t.slice(0, -1), gender: t.slice(-1), team: 'dan', danPart: '보컬', daePart: '', photo: '', memo: '', active: true };
+    s.people.push(p);
+    s.current.dan.steps[i].seats[j].p = p.id;
+  }));
+  return s;
+}
+
+/* ── 저장 ── */
+let state;
+const dbReady = new Promise((ok, no) => {
+  const r = indexedDB.open('choir-seating', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+async function dbGet(key) {
+  const req = (await dbReady).transaction('kv').objectStore('kv').get(key);
+  return new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
+}
+async function save() {
+  try {
+    const tx = (await dbReady).transaction('kv', 'readwrite');
+    tx.objectStore('kv').put(state, 'v2');
+    tx.onabort = () => alert('저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.');
+  } catch (e) { toast('이 브라우저에서는 저장할 수 없습니다'); }
+}
+async function load() {
+  try {
+    const found = await dbGet('v2');
+    if (found) { state = found; return; }
+    state = seed();
+    // 첫 초안에서 등록한 대원이 있으면 그대로 가져온다
+    const old = await dbGet('state');
+    for (const m of old?.members || []) {
+      state.people.push({ id: m.id, name: m.name, gender: 'SA'.includes(m.part) ? 'F' : 'M', team: 'dae', danPart: '', daePart: m.part, photo: m.photo || '', memo: '', active: true });
+    }
+    await save();
+  } catch (e) { console.error(e); state = seed(); }
+}
+
+const person = id => state.people.find(p => p.id === id);
+const inTeam = (p, tab) => p.team === tab || p.team === 'both';
+function log(tab, text) {
+  state.log.unshift({ t: Date.now(), tab, text });
+  state.log.length = Math.min(state.log.length, 300);
+}
+
+/* ── 실행 취소 ── */
+const past = [], future = [];
+const snapshot = () => JSON.stringify(state.current);
+/* 배치를 바꾸는 모든 작업은 이 함수를 거친다 */
+function change(tab, text, fn) {
+  const before = snapshot();
+  fn();
+  if (snapshot() === before) return;
+  past.push({ tab, text, before });
+  if (past.length > 100) past.shift();
+  future.length = 0;
+  log(tab, text);
+  save(); render();
+}
+function timeTravel(from, to, label) {
+  const step = from.pop();
+  if (!step) return;
+  to.push({ tab: step.tab, text: step.text, before: snapshot() });
+  state.current = JSON.parse(step.before);
+  log(step.tab, `${label}: ${step.text}`);
+  sel = null;
+  save(); render();
+}
+const undo = () => timeTravel(past, future, '실행 취소');
+const redo = () => timeTravel(future, past, '다시 실행');
+
+/* ── 백업 파일 검사: 모르는 값은 버리고 필요한 형태로 맞춘다 ── */
+function validLayout(type, l) {
+  if (!l || typeof l.date !== 'string' || typeof l.name !== 'string') return false;
+  if (type === 'dan') return Array.isArray(l.steps) && l.steps.length === 4 &&
+    l.steps.every(s => Number.isInteger(s.start) && Math.abs(s.start) <= 60 && Array.isArray(s.seats) && s.seats.length <= MAX_STEP_SEATS && s.seats.every(x => x && ['seat', 'gap', 'leader'].includes(x.k)));
+  return Number.isInteger(l.cols) && l.cols >= 1 && l.cols <= 60 && Number.isInteger(l.rows) && l.rows >= 1 && l.rows <= 12 &&
+    typeof l.cells === 'object' && typeof l.zones === 'object' && Array.isArray(l.dividers);
+}
+function validState(d) {
+  return !!d && d.v === 2 && Array.isArray(d.people) && Array.isArray(d.saved) && Array.isArray(d.log) &&
+    d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F'].includes(p.gender) && ['dan', 'dae', 'both'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
+    validLayout('dan', d.current?.dan) && validLayout('dae', d.current?.dae) &&
+    d.saved.every(s => typeof s.id === 'string' && ['dan', 'dae'].includes(s.type) && validLayout(s.type, s.layout));
+}
+
+function download(blob, filename) {
+  const a = el('a', { href: URL.createObjectURL(blob), download: filename });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
