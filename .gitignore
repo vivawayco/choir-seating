@@ -1,0 +1,9 @@
+# 사진·명단 백업이 실수로 올라가지 않도록, 아래 프로그램 파일만 올린다
+*
+!.gitignore
+!index.html
+!manifest.webmanifest
+!sw.js
+!icon-180.png
+!icon-192.png
+!icon-512.png

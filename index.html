@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>찬양대 배치도</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#1d2433">
+<style>
+:root{--S:#d6336c;--A:#e8930c;--T:#1c8c5e;--B:#2b5fc7;--ink:#1d2433;--mute:#6b7385;--line:#e2e5ec;--bg:#f5f6f9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Pretendard","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px}
+button.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+button.danger{color:#c92a2a}
+input,select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;min-width:0}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px;background:#fff;border-bottom:1px solid var(--line)}
+#title{font-size:20px;font-weight:700;border-color:transparent;flex:1 1 220px}
+#title:hover,#title:focus{border-color:var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+#info{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 16px;font-size:14px}
+.chip{display:flex;gap:6px;align-items:center}
+.chip i{width:12px;height:12px;border-radius:3px}
+#hint{color:var(--mute);margin-left:auto}
+#stage{overflow:auto;padding:12px 16px 32px}
+#board{display:flex;flex-direction:column-reverse;gap:10px;width:100%;margin:0 auto}
+.row{display:flex;gap:6px;justify-content:center;align-items:stretch}
+.rowno{width:28px;flex:none;align-self:center;font-size:12px;color:var(--mute);text-align:right}
+.seat{flex:0 1 var(--w);min-width:0;padding:0;border:2px dashed #c6cbd8;border-radius:10px;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.seat .pic{aspect-ratio:3/4;width:100%;display:flex;align-items:center;justify-content:center;font-size:clamp(9px,2.4vw,22px);white-space:nowrap;overflow:hidden;color:#b4bac8}
+.seat img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.seat .nm{font-size:clamp(9px,1.3vw,14px);font-weight:700;padding:4px 1px;white-space:nowrap;overflow:hidden;min-height:1.9em}
+.seat.filled{border:3px solid var(--c)}
+.seat.filled .nm{background:var(--c);color:#fff}
+.seat.moving{outline:4px solid var(--ink);outline-offset:2px}
+#board.big{width:max-content}
+#board.big .seat{flex:0 0 96px}
+#board.big .nm{font-size:14px}
+#conductor{margin:18px auto 0;width:180px;text-align:center;padding:8px;border-radius:8px;background:var(--ink);color:#fff;font-size:14px}
+dialog{border:0;border-radius:14px;padding:18px;width:min(440px,94vw);max-height:88vh;margin:auto;box-shadow:0 20px 60px #0004}
+dialog::backdrop{background:#0006}
+dialog h2{font-size:17px;margin-bottom:12px}
+.field{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.field label{width:74px;flex:none;font-size:14px;color:var(--mute)}
+.field input,.field select{flex:1}
+.actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
+.list{max-height:46vh;overflow:auto;margin-top:8px}
+.item{display:flex;gap:10px;align-items:center;width:100%;text-align:left;margin-bottom:6px;border-left:6px solid var(--c)}
+.item img,.item .noimg{width:36px;height:48px;object-fit:cover;border-radius:4px;background:#eef0f4;flex:none}
+.item b{flex:1}
+.item small{color:var(--mute)}
+@media(max-width:640px){
+  header{padding:8px}
+  nav button{padding:7px 9px;font-size:13px}
+  #stage{padding:8px 4px 24px}
+  .row{gap:2px}
+  .rowno{width:14px;font-size:10px}
+  .seat{border-width:1px;border-radius:5px}
+  .seat.filled{border-width:2px}
+  #hint{margin-left:0}
+}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body{background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  nav,#hint,dialog{display:none}
+  header{border:0}
+  #board{width:100%}
+  .seat{flex:0 1 80px}
+}
+</style>
+</head>
+<body>
+<header>
+  <input id="title" aria-label="배치도 제목">
+  <nav>
+    <button class="primary" id="btnMembers">대원 관리</button>
+    <button id="btnLayout">줄·인원 설정</button>
+    <button id="btnSort">키순 정렬</button>
+    <button id="btnZoom">크게 보기</button>
+    <button id="btnImage">이미지 저장</button>
+    <button id="btnPrint">인쇄</button>
+  </nav>
+</header>
+<div id="info"></div>
+<main id="stage">
+  <div id="board"></div>
+  <div id="conductor">지휘자</div>
+</main>
+<dialog id="dlg"></dialog>
+
+<script>
+const PARTS = {S:['소프라노','#d6336c'], A:['알토','#e8930c'], T:['테너','#1c8c5e'], B:['베이스','#2b5fc7']};
+const $ = s => document.querySelector(s);
+const dlg = $('#dlg');
+let state = {title:'주일 찬양대 배치도', rows:[8,9,10,11], members:[], seats:{}};
+let moving = null, big = false;
+
+/* ── 저장 (이 브라우저 안에만 보관) ── */
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open('choir-seating', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+async function save(){
+  try{
+    const tx = (await db).transaction('kv','readwrite');
+    tx.objectStore('kv').put(state,'state');
+    tx.onabort = () => alert('저장하지 못했습니다. 기기 저장 공간을 확인해 주세요.');
+  }catch(e){ alert('이 브라우저에서는 저장할 수 없습니다: ' + e.message); }
+}
+async function load(){
+  try{
+    const req = (await db).transaction('kv').objectStore('kv').get('state');
+    await new Promise(ok => req.onsuccess = req.onerror = ok);
+    if(req.result) state = req.result;
+  }catch(e){ console.error(e); }
+}
+
+/* ── 도우미 ── */
+function el(tag, props={}, ...kids){
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(k => k !== null && k !== undefined));
+  return n;
+}
+const member = id => state.members.find(m => m.id === id);
+const seatOf = id => Object.keys(state.seats).find(k => state.seats[k] === id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const seatName = key => { const [r,i] = key.split('-').map(Number); return `${r+1}열 ${i+1}번`; };
+const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const initials = s => [...s].map(c => { const n = c.charCodeAt(0) - 0xAC00; return n >= 0 && n < 11172 ? CHO[Math.floor(n/588)] : c; }).join('');
+const matches = (m, q) => !q || m.name.includes(q) || initials(m.name).includes(q) || PARTS[m.part][0].includes(q);
+function partSelect(value='S'){
+  const s = el('select');
+  for(const [k,[label]] of Object.entries(PARTS)) s.append(el('option',{value:k, textContent:label}));
+  s.value = value;
+  return s;
+}
+const field = (label, input) => el('div',{className:'field'}, el('label',{textContent:label}), input);
+function btn(text, onclick, className=''){ return el('button',{type:'button', textContent:text, onclick, className}); }
+function open(...nodes){ dlg.replaceChildren(...nodes); if(!dlg.open) dlg.showModal(); }
+const close = () => dlg.close();
+dlg.addEventListener('click', e => { if(e.target === dlg) close(); });
+
+/* 사진을 3:4 비율로 잘라 작게 저장 (얼굴이 위쪽에 있으므로 위를 살림) */
+async function shrink(file){
+  const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+  const c = el('canvas',{width:300, height:400});
+  const s = Math.max(300/bmp.width, 400/bmp.height);
+  const w = bmp.width*s, h = bmp.height*s;
+  c.getContext('2d').drawImage(bmp, (300-w)/2, (400-h)*0.2, w, h);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+/* ── 화면 ── */
+function render(){
+  $('#title').value = state.title;
+  const board = $('#board');
+  board.className = big ? 'big' : '';
+  const widest = Math.max(...state.rows);
+  board.style.maxWidth = big ? 'none' : (widest*96 + 40) + 'px';
+  board.replaceChildren(...state.rows.map((count, r) => {
+    const row = el('div',{className:'row'}, el('span',{className:'rowno', textContent:(r+1)+'열'}));
+    for(let i=0;i<count;i++) row.append(seatEl(`${r}-${i}`));
+    row.append(el('span',{className:'rowno'}));
+    return row;
+  }));
+  // 모든 칸의 너비를 같게
+  board.querySelectorAll('.seat').forEach(s => s.style.setProperty('--w', (100/widest) + '%'));
+
+  const seated = Object.values(state.seats).map(member).filter(Boolean);
+  $('#info').replaceChildren(
+    ...Object.entries(PARTS).map(([k,[label,color]]) => {
+      const dot = el('i'); dot.style.background = color;
+      return el('span',{className:'chip'}, dot, `${label} ${seated.filter(m=>m.part===k).length}명`);
+    }),
+    el('b',{textContent:`배치 ${seated.length} / ${state.rows.reduce((a,b)=>a+b,0)}칸`}),
+    el('span',{id:'hint', textContent: moving ? '옮길 자리를 누르세요 (ESC 취소)' : '빈 칸을 눌러 대원을 배치하세요'})
+  );
+}
+
+function seatEl(key){
+  const m = member(state.seats[key]);
+  const pic = el('div',{className:'pic'});
+  if(m && m.photo) pic.append(el('img',{src:m.photo, alt:''}));
+  else pic.textContent = m ? m.name.slice(-2) : '+';
+  const seat = el('button',{type:'button', className:'seat' + (m ? ' filled' : '') + (moving===key ? ' moving' : ''), title: m ? `${m.name} (${PARTS[m.part][0]})` : seatName(key)},
+    pic, el('div',{className:'nm', textContent: m ? m.name : ''}));
+  if(m) seat.style.setProperty('--c', PARTS[m.part][1]);
+  seat.onclick = () => {
+    if(moving){ swap(moving, key); moving = null; save(); render(); }
+    else if(m) seatMenu(key, m);
+    else pick(key);
+  };
+  seat.draggable = !!m;
+  seat.ondragstart = e => e.dataTransfer.setData('text/seat', key);
+  seat.ondragover = e => e.preventDefault();
+  seat.ondrop = e => { e.preventDefault(); const from = e.dataTransfer.getData('text/seat'); if(from){ swap(from, key); save(); render(); } };
+  return seat;
+}
+
+function swap(a, b){
+  const x = state.seats[a], y = state.seats[b];
+  if(y) state.seats[a] = y; else delete state.seats[a];
+  if(x) state.seats[b] = x; else delete state.seats[b];
+}
+
+/* 칸 눌러서 검색 → 배치 */
+function pick(key){
+  const q = el('input',{placeholder:'이름 · 초성(ㄱㅁㅈ) · 파트 검색', autocomplete:'off'});
+  q.style.width = '100%';
+  const list = el('div',{className:'list'});
+  const found = () => state.members.filter(m => matches(m, q.value.trim()))
+    .sort((a,b) => (!!seatOf(a.id) - !!seatOf(b.id)) || a.name.localeCompare(b.name,'ko'));
+  const assign = m => {
+    const old = seatOf(m.id);
+    if(old) delete state.seats[old];
+    state.seats[key] = m.id;
+    save(); render(); close();
+  };
+  const draw = () => {
+    const items = found().map(m => memberItem(m, seatOf(m.id) ? `${seatName(seatOf(m.id))} → 옮기기` : PARTS[m.part][0], () => assign(m)));
+    list.replaceChildren(...(items.length ? items : [el('p',{textContent: state.members.length ? '검색 결과가 없습니다.' : '등록된 대원이 없습니다. 아래에서 먼저 등록해 주세요.'})]));
+  };
+  q.oninput = draw;
+  q.onkeydown = e => { if(e.key === 'Enter' && !e.isComposing){ const m = found()[0]; if(m) assign(m); } };
+  draw();
+  open(el('h2',{textContent: seatName(key)}), q, list,
+    el('div',{className:'actions'}, btn('새 대원 등록', () => editMember(null, key)), btn('닫기', close)));
+  q.focus();
+}
+
+function memberItem(m, note, onclick){
+  const it = btn('', onclick, 'item');
+  it.style.setProperty('--c', PARTS[m.part][1]);
+  it.append(m.photo ? el('img',{src:m.photo, alt:''}) : el('span',{className:'noimg'}), el('b',{textContent:m.name}), el('small',{textContent:note}));
+  return it;
+}
+
+function seatMenu(key, m){
+  open(el('h2',{textContent:`${seatName(key)} · ${m.name} (${PARTS[m.part][0]})`}),
+    el('div',{className:'actions'},
+      btn('자리 옮기기', () => { moving = key; close(); render(); }, 'primary'),
+      btn('다른 사람으로', () => pick(key)),
+      btn('정보 수정', () => editMember(m)),
+      btn('자리 비우기', () => { delete state.seats[key]; save(); render(); close(); }, 'danger'),
+      btn('닫기', close)));
+}
+
+/* ── 대원 관리 ── */
+function manage(){
+  const q = el('input',{placeholder:'검색'}); q.style.width = '100%';
+  const list = el('div',{className:'list'});
+  const draw = () => list.replaceChildren(...state.members.filter(m => matches(m, q.value.trim()))
+    .sort((a,b) => 'SATB'.indexOf(a.part) - 'SATB'.indexOf(b.part) || a.name.localeCompare(b.name,'ko'))
+    .map(m => memberItem(m, PARTS[m.part][0] + (m.height ? ` · ${m.height}cm` : ''), () => editMember(m))));
+  q.oninput = draw; draw();
+
+  const bulkPart = partSelect();
+  const bulk = el('input',{type:'file', accept:'image/*', multiple:true});
+  bulk.onchange = async () => {
+    const failed = [];
+    for(const f of bulk.files){
+      try{
+        const name = f.name.replace(/\.[^.]+$/,'').trim();
+        state.members.push({id:uid(), name, part:bulkPart.value, height:'', photo: await shrink(f)});
+      }catch{ failed.push(f.name); }
+    }
+    await save(); render(); manage();
+    if(failed.length) alert('읽지 못한 사진:\n' + failed.join('\n'));
+  };
+  const restore = el('input',{type:'file', accept:'.json,application/json', hidden:true});
+  restore.onchange = () => importData(restore.files[0]);
+
+  open(el('h2',{textContent:`대원 관리 (${state.members.length}명)`}),
+    field('파트', bulkPart),
+    field('사진 여러 장', bulk),
+    el('p',{textContent:'파일 이름이 대원 이름이 됩니다. 예) 김민지.jpg', style:'font-size:13px;color:#6b7385;margin-bottom:10px'}),
+    q, list, restore,
+    el('div',{className:'actions'},
+      btn('한 명 등록', () => editMember(null), 'primary'),
+      state.members.length ? null : btn('예시 채우기', sample),
+      btn('백업 저장', exportData),
+      btn('백업 불러오기', () => restore.click()),
+      btn('닫기', close)));
+}
+
+function editMember(m, seatKey){
+  const name = el('input',{value: m ? m.name : ''});
+  const part = partSelect(m ? m.part : 'S');
+  const height = el('input',{type:'number', min:100, max:220, value: m ? m.height : '', placeholder:'선택 사항 (cm)'});
+  const file = el('input',{type:'file', accept:'image/*'});
+  const submit = async () => {
+    if(!name.value.trim()){ name.focus(); return; }
+    let photo = m ? m.photo : '';
+    if(file.files[0]){
+      try{ photo = await shrink(file.files[0]); }
+      catch{ alert('이 사진은 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.'); return; }
+    }
+    const data = {name:name.value.trim(), part:part.value, height:height.value, photo};
+    if(m) Object.assign(m, data);
+    else{
+      const added = {id:uid(), ...data};
+      state.members.push(added);
+      if(seatKey) state.seats[seatKey] = added.id;
+    }
+    save(); render();
+    if(m || seatKey) close(); else manage();
+  };
+  open(el('h2',{textContent: m ? '대원 정보 수정' : '대원 등록'}),
+    field('이름', name), field('파트', part), field('키', height), field('사진', file),
+    el('div',{className:'actions'},
+      m ? btn('삭제', () => {
+        if(!confirm(`${m.name} 님을 대원 목록에서 삭제할까요?`)) return;
+        const k = seatOf(m.id); if(k) delete state.seats[k];
+        state.members = state.members.filter(x => x !== m);
+        save(); render(); manage();
+      }, 'danger') : null,
+      btn('저장', submit, 'primary'), btn('취소', close)));
+  name.focus();
+}
+
+/* ── 줄·인원 ── */
+function layout(){
+  const n = el('input',{type:'number', min:1, max:10, value:state.rows.length});
+  const box = el('div');
+  let counts = [...state.rows];
+  const draw = () => box.replaceChildren(...counts.map((c,i) => {
+    const inp = el('input',{type:'number', min:1, max:30, value:c});
+    inp.oninput = () => counts[i] = Number(inp.value);
+    return field(`${i+1}열 인원`, inp);
+  }));
+  n.oninput = () => {
+    const len = Math.min(10, Math.max(1, Number(n.value) || 1));
+    while(counts.length < len) counts.push(counts.at(-1) || 8);
+    counts.length = len; draw();
+  };
+  draw();
+  open(el('h2',{textContent:'줄·인원 설정 (1열이 맨 앞)'}), field('줄 수', n), box,
+    el('div',{className:'actions'},
+      btn('적용', () => {
+        const rows = counts.map(c => Math.min(30, Math.max(1, Math.round(c) || 1)));
+        const out = Object.keys(state.seats).filter(k => { const [r,i] = k.split('-').map(Number); return r >= rows.length || i >= rows[r]; });
+        if(out.length && !confirm(`${out.length}명이 배치 칸을 벗어나 자리에서 빠집니다. 계속할까요?`)) return;
+        out.forEach(k => delete state.seats[k]);
+        state.rows = rows; save(); render(); close();
+      }, 'primary'),
+      btn('취소', close)));
+}
+
+/* 줄마다 같은 파트가 이어진 구간 안에서, 키 큰 사람이 가운데 쪽에 오게 */
+function sortByHeight(){
+  if(!confirm('각 줄의 같은 파트끼리, 키가 큰 사람이 가운데로 오도록 바꿉니다. 계속할까요?')) return;
+  state.rows.forEach((count, r) => {
+    const center = (count-1)/2;
+    let run = [];
+    const flush = () => {
+      const people = run.map(k => member(state.seats[k])).sort((a,b) => (Number(b.height)||0) - (Number(a.height)||0));
+      [...run].sort((a,b) => Math.abs(a.split('-')[1]-center) - Math.abs(b.split('-')[1]-center))
+        .forEach((k,i) => state.seats[k] = people[i].id);
+      run = [];
+    };
+    for(let i=0;i<count;i++){
+      const key = `${r}-${i}`, m = member(state.seats[key]);
+      if(run.length && (!m || member(state.seats[run[0]]).part !== m.part)) flush();
+      if(m) run.push(key);
+    }
+    if(run.length) flush();
+  });
+  save(); render();
+}
+
+/* ── 이미지 저장 ── */
+async function saveImage(){
+  const W=150, H=200, NAME=40, GAP=14, PAD=50, HEAD=130;
+  const widest = Math.max(...state.rows);
+  const c = el('canvas');
+  c.width = PAD*2 + widest*(W+GAP) - GAP;
+  c.height = HEAD + state.rows.length*(H+NAME+GAP) + 90;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#1d2433'; g.font = 'bold 42px "Malgun Gothic", sans-serif';
+  g.fillText(state.title, c.width/2, 52, c.width-PAD*2);
+  g.font = 'bold 22px "Malgun Gothic", sans-serif';
+  Object.values(PARTS).forEach(([label,color],i) => {
+    const x = c.width/2 - 240 + i*160;
+    g.fillStyle = color; g.fillRect(x-60, 94, 18, 18);
+    g.fillStyle = '#1d2433'; g.fillText(label, x+10, 104);
+  });
+  for(let r=0;r<state.rows.length;r++){
+    const count = state.rows[r];
+    const y = HEAD + (state.rows.length-1-r)*(H+NAME+GAP);
+    const x0 = (c.width - (count*(W+GAP)-GAP))/2;
+    for(let i=0;i<count;i++){
+      const x = x0 + i*(W+GAP), m = member(state.seats[`${r}-${i}`]);
+      if(!m){ g.strokeStyle = '#d5d9e3'; g.lineWidth = 2; g.strokeRect(x,y,W,H+NAME); continue; }
+      const color = PARTS[m.part][1];
+      if(m.photo){ const img = new Image(); img.src = m.photo; await img.decode(); g.drawImage(img,x,y,W,H); }
+      else { g.fillStyle = '#eef0f4'; g.fillRect(x,y,W,H); }
+      g.fillStyle = color; g.fillRect(x,y+H,W,NAME);
+      g.strokeStyle = color; g.lineWidth = 5; g.strokeRect(x,y,W,H+NAME);
+      g.fillStyle = '#fff'; g.font = 'bold 24px "Malgun Gothic", sans-serif';
+      g.fillText(m.name, x+W/2, y+H+NAME/2, W-8);
+    }
+  }
+  g.fillStyle = '#1d2433'; g.fillRect(c.width/2-110, c.height-65, 220, 44);
+  g.fillStyle = '#fff'; g.font = 'bold 22px "Malgun Gothic", sans-serif';
+  g.fillText('지휘자', c.width/2, c.height-43);
+  c.toBlob(b => download(b, '찬양대배치도.png'), 'image/png');
+}
+function download(blob, filename){
+  const a = el('a',{href:URL.createObjectURL(blob), download:filename});
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ── 백업 ── */
+const exportData = () => download(new Blob([JSON.stringify(state)], {type:'application/json'}), '찬양대배치도_백업.json');
+async function importData(file){
+  if(!file) return;
+  try{
+    const d = JSON.parse(await file.text());
+    const ok = typeof d.title === 'string' && Array.isArray(d.rows) && d.rows.length
+      && d.rows.every(n => Number.isInteger(n) && n > 0 && n <= 30)
+      && Array.isArray(d.members) && d.members.every(m => typeof m.name === 'string' && PARTS[m.part] && (!m.photo || m.photo.startsWith('data:image/')))
+      && d.seats && typeof d.seats === 'object';
+    if(!ok) throw new Error('형식이 다릅니다');
+    if(state.members.length && !confirm('지금 내용을 백업 파일 내용으로 바꿀까요?')) return;
+    state = d; await save(); render(); close();
+  }catch(e){ alert('백업 파일을 불러오지 못했습니다: ' + e.message); }
+}
+
+/* 처음 써보는 사람을 위한 가상 인물 */
+function sample(){
+  const names = '김하늘 이보람 박은솔 최다온 정가람 강새봄 조이슬 윤나래 장아름 임소망 한지혜 오예림 서채원 신유리 권수빈 황미르 안도윤 송시온 류하준 홍이든 전건우 고은찬 문로운 양태양 손바다 배주원 백선우 허믿음'.split(' ');
+  names.forEach((name,i) => {
+    const part = 'SATB'[Math.floor(i/7)];
+    state.members.push({id:uid(), name, part, height:String(158 + (i*7)%25), photo:''});
+  });
+  const by = p => state.members.filter(m => m.part === p);
+  const front = [...by('S').slice(0,4), ...by('A').slice(0,4)];
+  const second = [...by('S').slice(4), ...by('A').slice(4)];
+  const third = by('T'), fourth = by('B');
+  [front, second, third, fourth].forEach((list, r) => {
+    const start = Math.max(0, Math.floor((state.rows[r] - list.length)/2));
+    list.forEach((m,i) => { if(r < state.rows.length && start+i < state.rows[r]) state.seats[`${r}-${start+i}`] = m.id; });
+  });
+  save(); render(); close();
+}
+
+$('#title').onchange = e => { state.title = e.target.value; save(); };
+$('#btnMembers').onclick = manage;
+$('#btnLayout').onclick = layout;
+$('#btnSort').onclick = sortByHeight;
+$('#btnZoom').onclick = e => { big = !big; e.target.textContent = big ? '전체 보기' : '크게 보기'; render(); };
+$('#btnImage').onclick = saveImage;
+$('#btnPrint').onclick = () => window.print();
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && moving){ moving = null; render(); } });
+load().then(render);
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+// 브라우저가 저장 공간을 임의로 비우지 않도록 요청
+navigator.storage?.persist?.();
+</script>
+</body>
+</html>
