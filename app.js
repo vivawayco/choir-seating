@@ -54,7 +54,7 @@ function boardView() {
   u.disabled = !past.length; r.disabled = !future.length;
   u.title = '실행 취소 (Ctrl+Z)'; r.title = '다시 실행 (Ctrl+Y)';
 
-  const top = el('div', { className: 'toolbar' }, date, name, meetingList(), btn('저장', saveDialog, 'primary'),
+  const top = el('div', { className: 'toolbar' }, date, name, meetingList(), btn('저장', saveNow, 'primary'),
     btn('지난 배치 복사', () => go('saved')), el('span', { className: 'grow' }), find, btn('찾기', () => findName(find.value.trim())), u, r);
   const out = el('div', { className: 'toolbar' }, btn('인쇄', () => window.print()), btn('PNG 저장', savePng), btn('PDF 저장', savePdf));
 
@@ -158,16 +158,13 @@ function metaDialog(title, base, onOk) {
       onOk(date.value, name.value.trim());
     }, 'primary')));
 }
-function saveDialog() {
-  const type = tab;
-  metaDialog(`${type === 'dan' ? '찬양단' : '찬양대'} 배치 저장`, cur(), (date, name) => {
-    const next = { ...cur(), date, name };
-    if (sameEntry(type, next) && !confirm('같은 날짜·모임명의 배치가 있습니다. 덮어쓸까요?')) return;
-    state.current[type] = structuredClone(next);
-    store(type, next);
-    log(type, `저장: ${layoutTitle(next)}`);
-    save(); closeDlg(); render(); toast('저장했습니다');
-  });
+/* 저장은 묻지 않고 바로. 날짜·모임명은 화면 위 칸의 값을 쓴다 */
+function saveNow() {
+  const l = cur();
+  if (!l.date || !l.name) return toast('위쪽에 날짜와 모임명을 입력해 주세요');
+  store(tab, l);
+  log(tab, `저장: ${layoutTitle(l)}`);
+  save(); render(); toast(`저장했습니다: ${layoutTitle(l)}`);
 }
 function savedView() {
   const q = el('input', { type: 'search', placeholder: '날짜(12/27, 2026-12) 또는 모임명 검색', value: savedQuery, style: 'width:min(320px,100%)' });
