@@ -341,8 +341,35 @@ async function capture() {
 }
 const fileBase = () => `${cur().date}_${cur().name}_${tab === 'dan' ? '찬양단' : '찬양대'}`.replace(/[\\/:*?"<>|]/g, '-');
 async function savePng() {
-  try { (await capture()).toBlob(b => download(b, fileBase() + '.png'), 'image/png'); }
-  catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
+  const phone = matchMedia('(pointer: coarse)').matches;
+  try {
+    if (phone) toast('이미지를 만드는 중…');
+    const name = fileBase() + '.png';
+    const canvas = await capture();
+    const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
+    if (!blob) throw new Error('이미지가 너무 큽니다');
+    if (phone) photoDialog(blob, name); else download(blob, name);
+  } catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
+}
+
+/* 휴대폰: 웹은 사진 앱에 몰래 넣을 수 없어서, 공유 창의 '이미지 저장'을 거친다.
+   공유 창은 버튼을 누른 직후에만 열리므로 이미지를 먼저 만들고 버튼을 보여 준다. */
+function photoDialog(blob, name) {
+  const file = new File([blob], name, { type: 'image/png' });
+  const url = URL.createObjectURL(blob);
+  dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+  const canShare = !!navigator.canShare?.({ files: [file] });
+  const share = async () => {
+    try { await navigator.share({ files: [file] }); closeDlg(); }
+    catch (e) { if (e.name !== 'AbortError') toast('공유 창을 열지 못했습니다. 그림을 길게 눌러 저장해 주세요.'); }
+  };
+  openDlg(el('h2', { textContent: '사진으로 저장' }),
+    el('img', { src: url, alt: '배치도 이미지', className: 'shot' }),
+    el('p', { className: 'muted', textContent: canShare
+      ? "[사진 앱에 저장]을 누른 뒤 '이미지 저장'이나 갤러리를 고르세요. 그림을 길게 눌러도 저장할 수 있습니다."
+      : '그림을 길게 눌러 저장해 주세요.' }),
+    el('div', { className: 'actions' }, btn('닫기', closeDlg), btn('파일로 내려받기', () => download(blob, name)),
+      canShare ? btn('사진 앱에 저장', share, 'primary') : null));
 }
 async function savePdf() {
   try {

@@ -173,3 +173,4 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 .settings h2{font-size:16px;margin-bottom:12px}
 .settings .field>label{width:110px}
 @media(max-width:760px){#tabs button{font-size:13px}}
+.shot{display:block;width:100%;max-height:52vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
