@@ -20,6 +20,7 @@ function enqueue(job) {
 function setStatus(s) {
   status = s;
   const b = $('#cloud');
+  if (b) b.dataset.s = user ? s : 'wait';
   if (b) b.textContent = !user ? 'DB 연결 중…' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
 }
 

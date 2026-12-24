@@ -230,3 +230,50 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   #view.fit:not(.menu) .stepset>div{padding:1px 8px;font-size:13px}
   #view.fit:not(.menu) .stepset button{padding:2px 0}
 }
+
+/* ── 휴대폰 화면 정리 ── */
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  /* 위쪽: 탭과 저장 상태를 한 줄에 */
+  header.top{flex-direction:row;align-items:center;gap:0;padding:0}
+  header.top h1{display:none}
+  #tabs{flex:1;width:auto;min-width:0;height:48px}
+  #tabs button{flex:1;padding:0 2px;font-size:13px;white-space:nowrap}
+  #cloud{margin:0 6px 0 2px;padding:0;width:30px;height:30px;flex:none;font-size:0;border-radius:50%}
+  #cloud::after{content:'☁';font-size:15px}
+  #cloud[data-s=saving]::after,#cloud[data-s=wait]::after{content:'…'}
+  #cloud[data-s=error]::after{content:'⚠';color:#ffd27a}
+  input,select,textarea{font-size:16px}
+  /* 버튼 줄: 날짜·모임명 / 저장·취소·다시·메뉴 */
+  #view.fit:not(.menu) .topbar{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  #view.fit:not(.menu) .topbar .extra{display:none}
+  #view.fit:not(.menu) .topbar input{grid-column:span 3;width:100%!important;min-width:0;height:40px;padding:4px 10px}
+  #view.fit:not(.menu) .topbar button{grid-column:span 1;height:40px;padding:0;white-space:nowrap;font-size:14px}
+  #view.fit:not(.menu) .topbar .primary,#view.fit:not(.menu) .topbar .touchOnly{grid-column:span 2}
+  /* 찬양단 무대 */
+  #view.fit:not(.menu) .boardCol>.sheet.phone{flex:1 1 0;min-height:0;display:flex;flex-direction:column;padding:6px;margin-bottom:8px}
+  .sheet.phone .stageWrap{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;container-type:normal}
+  .sheet.phone .screen{margin:0;padding:4px;font-size:12px;width:70%;align-self:center}
+  .sheet.phone .step{flex:1 1 0;min-height:0;max-height:104px;height:auto;width:100%;margin:0;border-radius:14px}
+  .sheet.phone .step.off{flex:none;height:24px}
+  .sheet.phone .lab{left:6px;font-size:12px;transform:translateY(-50%)}
+  .sheet.phone .seats{position:absolute;left:30px;right:4px;top:4px;bottom:4px}
+  .sheet.phone .step.off .lab{white-space:nowrap}
+  .sheet.phone .pill{top:0;bottom:0;height:100%;min-height:0;transform:none;margin:0;padding:0;writing-mode:vertical-rl;text-orientation:upright;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;letter-spacing:-1px;line-height:1;border-radius:10px;overflow:hidden;white-space:nowrap}
+  .sheet.phone .pill.gap{font-size:11px;font-weight:500}
+  .sheet.phone .audience{margin:0;font-size:12px;text-align:center}
+  /* 사람을 눌렀을 때 안내 막대는 위쪽에 (아래 조절 칸을 가리지 않게) */
+  #view.fit~#selbar{top:52px;bottom:auto}
+}
+@media screen and (max-width:760px), screen and (pointer:coarse){
+  .sheet.phone .legend{display:none}
+  .sheet.phone .step{max-height:150px}
+}
+@media screen and (max-width:760px) and (max-height:700px), screen and (pointer:coarse) and (max-height:700px){
+  .sheet.phone .stageWrap{gap:3px}
+  .sheet.phone .audience{display:none}
+  .sheet.phone .screen{padding:1px;font-size:11px}
+  .sheet.phone .step.off{height:18px}
+  .sheet.phone .seats{top:2px;bottom:2px}
+  .sheet.phone .pill{font-size:13px;letter-spacing:-2px}
+  #view.fit:not(.menu) .topbar input,#view.fit:not(.menu) .topbar button{height:34px}
+}

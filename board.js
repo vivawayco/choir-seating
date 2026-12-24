@@ -121,7 +121,8 @@ function personItem(p, onclick, drag = false) {
 
 /* ── 찬양단 무대 ── */
 function danSheet(l, live) {
-  const sheet = el('div', { className: 'sheet' });
+  const phone = live && isTouchLayout();   // 휴대폰: 화면 높이를 다 쓰고 이름을 세로로 크게
+  const sheet = el('div', { className: phone ? 'sheet phone' : 'sheet' });
   const wrap = el('div', { className: 'stageWrap' });
   const min = Math.min(...l.steps.map(s => s.start));
   const end = Math.max(...l.steps.map(s => s.start + s.seats.length * 2));
@@ -134,7 +135,9 @@ function danSheet(l, live) {
       el('span', { className: 'lab', textContent: `${s + 1}단` + (st.on ? '' : ' · 비움') }));
     // 모든 단이 같은 가로 좌표(무대 폭의 13%~87%)를 써야 세로줄이 맞는다
     const width = [100, 94, 88, 84][s];
-    const left = x => ((13 + 74 * x / span) - (100 - width) / 2) / width * 100;
+    const left = x => phone ? 100 * x / span : ((13 + 74 * x / span) - (100 - width) / 2) / width * 100;
+    const seats = phone ? el('div', { className: 'seats' }) : step;
+    if (phone) step.append(seats);
     if (st.on) st.seats.forEach((seat, i) => {
       const ref = `${s}:${i}`;
       const p = seat.p && person(seat.p);
@@ -143,14 +146,14 @@ function danSheet(l, live) {
       const node = el(live ? 'button' : 'div', {
         className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
-        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${74 * 1.8 / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${phone ? 188 / span : 74 * 1.8 / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
       });
       if (live) {
         node.dataset.slot = ref;
         if (p) { node.dataset.drag = '1'; if (nameHit(p.name, search) && search) node.classList.add('flash'); }
         node.onclick = () => tapSlot(ref);
       }
-      step.append(node);
+      seats.append(node);
     });
     wrap.append(step);
   }

@@ -11,6 +11,7 @@ function fitBoard() {
   const view = $('#view'), col = view.querySelector('.boardCol');
   if (!col) return;
   const sheet = col.querySelector('.sheet'), grid = col.querySelector('.gridScroll');
+  if (sheet?.classList.contains('phone')) return;            // 휴대폰 무대는 스타일이 알아서 채운다
   const target = sheet || grid;
   if (sheet) sheet.style.zoom = '';
   if (grid) { grid.querySelector('.dae').style.removeProperty('--cw'); grid.style.touchAction = ''; }
@@ -26,7 +27,7 @@ function fitBoard() {
     if (sheet.offsetHeight > room) sheet.style.zoom = Math.max(.5, room / sheet.offsetHeight);
   } else {
     const cw = ((room - 58) / cur().rows - 20) / 1.333;       // 58 = 칸 번호 줄과 여백
-    grid.querySelector('.dae').style.setProperty('--cw', Math.floor(Math.max(20, Math.min(54, cw))) + 'px');
+    grid.querySelector('.dae').style.setProperty('--cw', Math.floor(Math.max(20, Math.min(62, cw))) + 'px');
     if (grid.scrollHeight > grid.clientHeight + 1) grid.style.touchAction = 'pan-x pan-y pinch-zoom';   // 줄이 아주 많을 때만
   }
 }
@@ -85,7 +86,7 @@ function boardView() {
   u.disabled = !past.length; r.disabled = !future.length;
   u.title = '실행 취소 (Ctrl+Z)'; r.title = '다시 실행 (Ctrl+Y)';
 
-  const top = el('div', { className: 'toolbar' }, date, name, meetingList(), btn('저장', saveNow, 'primary'),
+  const top = el('div', { className: 'toolbar topbar' }, date, name, meetingList(), btn('저장', saveNow, 'primary'),
     btn('지난 배치 복사', () => go('saved'), 'extra'), el('span', { className: 'grow extra' }), find, btn('찾기', () => findName(find.value.trim()), 'extra'), u, r,
     btn(boardMenu ? '✕ 닫기' : '☰ 메뉴', () => { boardMenu = !boardMenu; render(); }, 'touchOnly' + (boardMenu ? ' on' : '')));
   find.classList.add('extra');
