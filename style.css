@@ -179,3 +179,11 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 .exportRoot.part{min-width:460px}
 .exportRoot.part .dae{margin:0 auto}
 .exportRoot.part .legend{justify-content:center}
+
+/* 휴대폰·태블릿: 미배치 목록(끌어다 놓기) 없이, 자리를 눌러 사람을 고른다 */
+@media (max-width:760px), (pointer:coarse){
+  .pool{display:none}
+  .work{display:block}
+  #view{padding-bottom:90px}
+  #selbar{bottom:14px;width:max-content;max-width:calc(100vw - 16px);flex-wrap:wrap;justify-content:center}
+}

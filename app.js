@@ -37,6 +37,7 @@ function renderSelbar() {
   if (!person(id)) { sel = null; bar.hidden = true; return; }
   bar.hidden = false;
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }), sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
+    sel.ref ? btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }) : null,
     sel.ref ? btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); }) : null,
     btn('취소', () => { sel = null; render(); }));
 }

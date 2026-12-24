@@ -92,19 +92,22 @@ function picker(ref) {
   const placed = placedIds();
   const q = el('input', { type: 'search', placeholder: '이름 · 초성 검색', style: 'width:100%' });
   const list = el('div', { className: 'picklist' });
-  const found = () => state.people.filter(p => inTeam(p, tab) && p.active && !placed.has(p.id) && nameHit(p.name, q.value.trim()))
+  const found = () => state.people.filter(p => inTeam(p, tab) && inGroup(p, poolFilter.group) && p.active && !placed.has(p.id) && nameHit(p.name, q.value.trim()))
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const choose = p => { closeDlg(); moveTo({ pid: p.id }, ref); };
   const draw = () => list.replaceChildren(...found().map(p => personItem(p, () => choose(p))),
     ...(found().length ? [] : [el('p', { className: 'muted', textContent: '고를 수 있는 미배치 인원이 없습니다.' })]));
   q.oninput = draw;
+  const group = select([['', '팀 전체'], ...Object.entries(GROUPS)], poolFilter.group);
+  group.style.cssText = 'width:100%;margin-bottom:6px';
+  group.onchange = () => { poolFilter.group = group.value; draw(); };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && found()[0]) choose(found()[0]); };
   draw();
   const kinds = tab === 'dan' ? [['seat', '일반 자리'], ['leader', '리더 자리'], ['gap', '비움 자리']]
     .filter(([k]) => k !== slotOf(ref).k)
     .map(([k, t]) => btn(t + '로', () => { closeDlg(); change(tab, `${refName(ref)} ${t}로 변경`, () => { slotOf(ref).k = k; if (k === 'gap') slotOf(ref).p = null; }); })) : [];
   const gap = tab === 'dan' && slotOf(ref).k === 'gap';
-  openDlg(el('h2', { textContent: refName(ref) }), gap ? el('p', { textContent: '비움 자리입니다.' }) : el('div', {}, q, list),
+  openDlg(el('h2', { textContent: refName(ref) }), gap ? el('p', { textContent: '비움 자리입니다.' }) : el('div', {}, group, q, list),
     el('div', { className: 'actions' }, kinds, btn('닫기', closeDlg)));
 }
 
