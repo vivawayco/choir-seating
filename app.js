@@ -70,10 +70,29 @@ function renderSelbar() {
   if (!person(id)) { sel = null; bar.hidden = true; return; }
   bar.hidden = false;
   bar.dataset.tab = tab;
+  const space = () => {
+    const [s, i] = sel.ref.split(':').map(Number), seats = cur().steps[s].seats;
+    const one = (text, ref, d) => {
+      const b = btn(text, () => spaceSeat(ref, d));
+      b.disabled = !ref || (d < 0 ? !slotOf(ref).sp : (slotOf(ref).sp || 0) >= 6);
+      return b;
+    };
+    const left = sel.ref, right = i + 1 < seats.length ? `${s}:${i + 1}` : null;
+    return el('div', { className: 'space' },
+      el('div', {}, one('−', left, -1), el('span', { textContent: '왼쪽 간격' }), one('＋', left, 1)),
+      el('div', {}, one('−', right, -1), el('span', { textContent: '오른쪽 간격' }), one('＋', right, 1)));
+  };
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }), sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
-    sel.ref ? btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }) : null,
-    sel.ref ? btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); }) : null,
+    ...(sel.ref && tab === 'dan' ? [space()] : []),
+    ...(sel.ref ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
+      btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
     btn('취소', () => { sel = null; render(); }));
+  // 휴대폰: 조절판 대신 막대가 뜨므로, 무대가 막대에 가리지 않게 그만큼 자리를 비운다
+  const phone = $('.phone');
+  if (phone) {
+    phone.querySelector('.panel').hidden = true;
+    phone.style.paddingBottom = Math.max(0, bar.offsetHeight + 8 - parseFloat(getComputedStyle($('#view')).paddingBottom)) + 'px';
+  }
 }
 
 /* ── 배치 탭 ── */

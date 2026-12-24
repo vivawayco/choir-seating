@@ -120,40 +120,62 @@ function personItem(p, onclick, drag = false) {
 }
 
 /* ── 찬양단 무대 ── */
+/* 계단의 윗면(사다리꼴). 사진 저장에도 그대로 나오도록 SVG에 색을 직접 적는다 */
+function tread(ratio, color) {
+  const inset = Math.max(0, (1 - ratio) * 50);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), shape = document.createElementNS(ns, 'polygon');
+  svg.setAttribute('class', 'tread'); svg.setAttribute('viewBox', '0 0 100 100'); svg.setAttribute('preserveAspectRatio', 'none');
+  shape.setAttribute('points', `${inset},0 ${100 - inset},0 100,100 0,100`);
+  shape.setAttribute('style', `fill:${color};stroke:none`);
+  svg.append(shape);
+  return svg;
+}
+/* 이 자리 왼쪽의 여백 (반 칸 단위) */
+function spaceSeat(ref, d) {
+  const sp = Math.max(0, Math.min(6, (slotOf(ref).sp || 0) + d));
+  if (sp === (slotOf(ref).sp || 0)) return;
+  change('dan', `${Number(ref.split(':')[0]) + 1}단 간격 ${d > 0 ? '넓힘' : '좁힘'}`, () => slotOf(ref).sp = sp);
+}
+
 function danSheet(l, live) {
   const phone = live && isTouchLayout();   // 휴대폰: 같은 모양, 단을 누르면 아래 조절판의 대상이 바뀐다
   const sheet = el('div', { className: phone ? 'sheet mini' : 'sheet' });
   if (!live) sheet.classList.add('report');
   const wrap = el('div', { className: 'stageWrap' });
   const min = Math.min(...l.steps.map(s => s.start));
-  const end = Math.max(...l.steps.map(s => s.start + s.seats.length * 2));
+  const end = Math.max(...l.steps.map(s => s.start + s.seats.reduce((sum, seat) => sum + 2 + (seat.sp || 0), 0)));
   const span = Math.max(end - min, 18);
   const pad = (span - (end - min)) / 2;
   // 이름 세 글자가 이름표 안에 들어가는 글자 크기
   if (phone) wrap.style.setProperty('--fs', Math.min(3.8, 90 * .97 / (span / 2) / 3.05).toFixed(2) + 'cqw');
   wrap.append(el('div', { className: 'screen', textContent: '무대 · 스크린' }));
+  // 앞에서 본 계단: 위(4단)로 갈수록 좁아지고, 단끼리 붙어 있다
+  const stairs = el('div', { className: 'stairs' });
+  const widths = phone ? [100, 96, 92, 88] : [100, 94, 88, 82];
+  const [from, band] = phone ? [7, 86] : [13, 74];   // 모든 단이 같은 가로 좌표를 써야 세로줄이 맞는다
   for (let s = 3; s >= 0; s--) {
     const st = l.steps[s];
-    const step = el('div', { className: `step s${s + 1}` + (st.on ? '' : ' off') },
-      el('span', { className: 'lab', textContent: `${s + 1}단` + (st.on ? '' : ' · 비움') }));
-    // 모든 단이 같은 가로 좌표(무대 폭의 13%~87%)를 써야 세로줄이 맞는다
-    const width = (phone ? [100, 97, 94, 91] : [100, 94, 88, 84])[s];
-    const [from, band] = phone ? [5, 90] : [13, 74];
+    const focus = phone && s === stepSel;
+    const width = widths[s];
     const left = x => ((from + band * x / span) - (100 - width) / 2) / width * 100;
-    if (phone) {
-      step.style.width = width + '%';
-      if (s === stepSel) step.classList.add('focus');
-      step.onclick = e => { if (!e.target.closest('.pill')) { stepSel = s; sel = null; render(); } };
-    }
+    const step = el('div', { className: `step s${s + 1}` + (st.on ? '' : ' off') + (focus ? ' focus' : ''), style: `width:${width}%` },
+      tread((widths[s + 1] ?? width * .94) / width, !st.on ? '#f1f4f7' : focus ? '#cfdefd' : ['#f1f5f9', '#e9f0f6', '#e1eaf3', '#dae5f0'][s]),
+      el('div', { className: 'riser', textContent: `${s + 1}단` + (st.on ? '' : ' · 비움') }));
+    if (phone) step.onclick = e => { if (!e.target.closest('.pill')) { stepSel = s; sel = null; render(); } };
+    let x = st.start - min + pad;
     if (st.on) st.seats.forEach((seat, i) => {
       const ref = `${s}:${i}`;
       const p = seat.p && person(seat.p);
       const lead = seat.k === 'leader';
+      x += seat.sp || 0;
+      const at = x;
+      x += 2;
       const gap = seat.k === 'gap';
       const node = el(live ? 'button' : 'div', {
         className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
-        style: `left:${left(st.start - min + pad + i * 2 + 0.1)}%;width:${band * (phone ? 1.9 : 1.8) / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+        style: `left:${left(at + 0.1)}%;width:${band * (phone ? 1.9 : 1.8) / span / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
       });
       if (live) {
         node.dataset.slot = ref;
@@ -162,8 +184,9 @@ function danSheet(l, live) {
       }
       step.append(node);
     });
-    wrap.append(step);
+    stairs.append(step);
   }
+  wrap.append(stairs);
   const dot = (c, t) => el('span', {}, el('i', { style: `background:${c};width:22px` }), t);
   wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '남성'), dot('var(--female)', '여성'), dot('var(--leader)', '리더 자리')),
     el('div', { className: 'audience', textContent: '▼ 관객석(정면) ▼' }));

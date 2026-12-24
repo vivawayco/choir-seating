@@ -81,18 +81,21 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .sheet{background:#fff;border-radius:var(--radius);border:1px solid var(--line);padding:2% 1.2%;box-shadow:var(--card)}
 .stageWrap{container-type:inline-size}
 .screen{width:56%;margin:8px auto 14px;background:#2b3a4c;color:#fff;text-align:center;font-weight:700;border-radius:8px;padding:1.1cqw;font-size:clamp(11px,1.5cqw,16px)}
-.step{position:relative;height:8.4cqw;min-height:40px;margin:.6cqw auto;border:1px solid #c3d1df;border-bottom:4px solid #b5c6d8;border-radius:999px;background:#eef3f8}
-.step.s1{width:100%}
-.step.s2{width:94%;background:#e8eff6}
-.step.s3{width:88%;background:#e1eaf3}
-.step.s4{width:84%;background:#dbe5f0}
-.step.off{border:1.5px dashed #c3d1df;background:#fafbfc}
-.step .lab{position:absolute;left:1.6cqw;top:50%;transform:translateY(-50%);font-size:clamp(8px,1.25cqw,13px);font-weight:700;color:#4f6e8c;white-space:nowrap}
-.pill{position:absolute;top:50%;transform:translateY(-50%);height:4.6cqw;min-height:26px;border-radius:999px;border:0;padding:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(9px,1.7cqw,17px);background:#fff;color:var(--mute);overflow:hidden;line-height:1;white-space:nowrap}
+.stairs{display:flex;flex-direction:column}
+.step{--riser:max(17px,2.2cqw);position:relative;height:9cqw;min-height:56px;margin:0 auto}
+.tread{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--riser));stroke:none}
+.riser{position:absolute;left:0;right:0;bottom:0;height:var(--riser);display:flex;align-items:center;justify-content:center;background:#6f8aa6;border-top:2px solid #c9d8e8;box-shadow:0 5px 8px #17212b2b;color:#fff;font-weight:700;font-size:clamp(10px,1.2cqw,13px);white-space:nowrap}
+.step.s2 .riser{background:#7a94ae}
+.step.s3 .riser{background:#859db6}
+.step.s4 .riser{background:#90a7be}
+.step.off{height:calc(var(--riser) + 14px);min-height:0}
+.step.off .riser{background:#d3dce6;color:#4f6e8c}
+.step.focus .riser{background:var(--focus)}
+.pill{position:absolute;bottom:calc(var(--riser) + 4px);box-shadow:0 3px 5px #17212b30;height:4.6cqw;min-height:26px;border-radius:999px;border:0;padding:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:clamp(9px,1.7cqw,17px);background:#fff;color:var(--mute);overflow:hidden;line-height:1;white-space:nowrap}
 .pill:disabled{opacity:1}
 .pill.filled,.pill.filled:hover{background:var(--c);color:#fff}
-.pill.empty{border:1.5px dashed #9fb4c8;background:#fff}
-.pill.gap{background:transparent;border:1.5px dashed #c6d3df;color:#8ba0b4;font-weight:500;font-size:clamp(8px,1.2cqw,12px)}
+.pill.empty{border:1.5px dashed #9fb4c8;background:#fff;box-shadow:none}
+.pill.gap{box-shadow:none;background:transparent;border:1.5px dashed #c6d3df;color:#8ba0b4;font-weight:500;font-size:clamp(8px,1.2cqw,12px)}
 .legend{display:flex;justify-content:center;gap:24px;font-size:clamp(11px,1.3cqw,14px);font-weight:600;margin-top:14px;flex-wrap:wrap;color:var(--mute)}
 .legend i{width:20px}
 .audience{text-align:center;font-weight:700;color:var(--navy);margin-top:8px;font-size:clamp(11px,1.4cqw,15px)}
@@ -138,6 +141,9 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .ghost{position:fixed;z-index:100;pointer-events:none;transform:translate(-50%,-120%);background:var(--navy);color:#fff;padding:8px 16px;border-radius:999px;font-weight:700;box-shadow:0 8px 20px #0005;white-space:nowrap}
 #selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:30;display:flex;gap:8px;align-items:center;background:var(--ink);color:#fff;padding:10px 10px 10px 18px;border-radius:14px;box-shadow:0 10px 30px #0004;font-size:14px;width:max-content;max-width:calc(100vw - 16px)}
 #selbar button{color:var(--ink);border:0;min-height:34px}
+#selbar .space{display:flex;gap:6px}
+#selbar .space>div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#ffffff1f;border-radius:11px;padding:3px;font-size:13px;white-space:nowrap}
+#selbar .space button{flex:none;width:44px;min-height:38px;padding:0;font-size:18px}
 #toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:110;background:#17212bee;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;width:max-content;max-width:90vw}
 
 /* ── 인원·저장·설정 ── */
@@ -203,9 +209,10 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 
 /* ════════ 휴대폰·태블릿 ════════ */
 @media screen and (max-width:760px), screen and (pointer:coarse){
+  :root{--tab:calc(62px + max(18px,env(safe-area-inset-bottom)))}
   html,body{overscroll-behavior:none}
   body{background:var(--bg)}
-  body:not(.locked){position:fixed;top:0;left:0;right:0;bottom:58px;display:flex;flex-direction:column;overflow:hidden}
+  body:not(.locked){position:fixed;top:0;left:0;right:0;bottom:var(--tab);display:flex;flex-direction:column;overflow:hidden}
   input,select,textarea{font-size:16px;min-height:44px}
   button{min-height:44px}
   .picklist,dialog{overscroll-behavior:contain}
@@ -222,13 +229,13 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   #barActions .primary{min-height:38px;padding:0 18px;margin-left:4px}
 
   /* 아래: 탭 막대 */
-  #tabs{position:fixed;left:0;right:0;bottom:0;height:58px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:25;touch-action:none}
+  #tabs{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:max(18px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:25;touch-action:none}
   #tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;padding:0;font-size:11px;color:#8b95a1;min-height:0}
   #tabs button.on{color:var(--navy);font-weight:700}
   #tabs svg{display:block;width:22px;height:22px}
 
   #view{flex:1;min-height:0;overflow:auto;padding:12px;overscroll-behavior:none;-webkit-overflow-scrolling:touch}
-  #view.board{overflow:hidden;padding:8px 8px 8px;touch-action:pinch-zoom}
+  #view.board{overflow:hidden;padding:8px 8px 12px;touch-action:pinch-zoom}
 
   /* 배치 화면: 위아래로 밀리지 않고 한 화면 */
   .phone{height:100%;display:flex;flex-direction:column;gap:8px}
@@ -243,15 +250,13 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 
   /* 찬양단 무대: PC와 같은 모양, 남는 높이를 단이 나눠 갖는다 */
   .phone>.sheet{flex:1 1 0;min-height:0;display:flex;padding:8px 2px}
-  .sheet.mini .stageWrap{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:5px}
-  .sheet.mini .screen{flex:none;width:60%;margin:0 auto 4px;padding:6px;font-size:12px}
-  .sheet.mini .step{border-radius:30px;flex:1 1 0;min-height:0;max-height:124px;height:auto;margin:0 auto}
+  .sheet.mini .stageWrap{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+  .sheet.mini .screen{flex:none;width:60%;margin:0 auto 6px;padding:6px;font-size:12px}
+  .sheet.mini .stairs{flex:1;min-height:0;justify-content:center}
+  .sheet.mini .step{--riser:18px;flex:1 1 0;min-height:0;max-height:112px;height:auto}
   .sheet.mini .step.off{flex:0 0 28px}
-  .sheet.mini .step.focus{border-color:var(--focus);background-color:#dfeaff}
-  .sheet.mini .lab{left:50%;top:5px;transform:translateX(-50%);font-size:11px}
-  .sheet.mini .step.off .lab{top:50%;transform:translate(-50%,-50%)}
-  .sheet.mini .step:not(.off) .pill{top:calc(50% + 7px)}
-  .sheet.mini .pill{height:52px;max-height:calc(100% - 22px);min-height:0;font-size:min(var(--fs),16px);letter-spacing:-.04em}
+  .sheet.mini .riser{font-size:11px}
+  .sheet.mini .pill{height:52px;max-height:calc(100% - var(--riser) - 8px);min-height:0;font-size:min(var(--fs),16px);letter-spacing:-.04em}
   .sheet.mini .pill.gap{font-size:9px}
   .sheet.mini .legend{display:none}
   .sheet.mini .audience{flex:none;margin-top:4px;font-size:11px;color:var(--mute)}
@@ -263,28 +268,29 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .phone .rowtool button{min-height:34px;width:30px}
 
   /* 아래 조절판 */
-  .panel{flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:0 -2px 12px #17212b0d;display:flex;flex-direction:column;gap:8px}
+  .panel{flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 -2px 12px #17212b0d;display:flex;flex-direction:column;gap:10px}
   .seg{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soft);border-radius:11px;padding:3px;gap:3px}
-  .seg button{border:0;background:transparent;border-radius:9px;min-height:40px;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}
+  .seg button{border:0;background:transparent;border-radius:9px;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}
   .seg button b{font-size:15px}
   .seg button small{font-size:12px;color:var(--mute)}
   .seg button.on{background:#fff;box-shadow:0 1px 4px #17212b26}
   .controls{display:flex;gap:8px;align-items:stretch}
   .stepper{display:flex;align-items:center;flex:1;justify-content:space-between;background:var(--soft);border-radius:11px;padding:3px}
-  .stepper button{width:48px;min-height:44px;padding:0;font-size:20px;border:0;box-shadow:0 1px 3px #17212b1f}
+  .stepper button{width:50px;min-height:48px;padding:0;font-size:20px;border:0;box-shadow:0 1px 3px #17212b1f}
   .stepper output{font-weight:800;font-size:17px;min-width:44px;text-align:center}
   .nudge{display:flex;gap:4px}
-  .nudge button{width:46px;min-height:50px}
-  .controls .toggle{min-height:50px;padding:0 10px;font-size:13px;min-width:74px}
+  .nudge button{width:46px;min-height:54px}
+  .controls .toggle{min-height:54px;padding:0 10px;font-size:13px;min-width:74px}
   .tools{display:flex;flex-wrap:wrap;gap:6px}
   .tools>*{flex:1;min-width:0;padding:0 6px;font-size:14px}
   .tools .swatch{flex:1 0 28%}
   .hint{font-size:12px;color:var(--mute);text-align:center}
 
   /* 사람을 눌렀을 때: 조절판 자리에 작업 막대 */
-  #selbar{left:8px;right:8px;transform:none;width:auto;max-width:none;bottom:66px;flex-wrap:wrap;align-content:center;min-height:122px;padding:12px;border-radius:16px}
+  #selbar{left:8px;right:8px;transform:none;width:auto;max-width:none;bottom:calc(var(--tab) + 8px);flex-wrap:wrap;align-content:center;padding:8px;gap:6px;border-radius:16px}
   #selbar>span{flex:1 0 100%;text-align:center}
-  #selbar button{flex:1;min-height:46px}
+  #selbar button{flex:1;min-height:44px}
+  #selbar .space{flex:1 0 100%}
   #selbar[data-tab=dae]{min-height:0;padding:8px;gap:6px}
   #selbar[data-tab=dae] button{min-height:40px}
   #toast{top:62px}
@@ -305,12 +311,16 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 }
 /* 키가 작은 휴대폰 */
 @media screen and (max-width:760px) and (max-height:700px), screen and (pointer:coarse) and (max-height:700px){
+  :root{--tab:calc(54px + max(12px,env(safe-area-inset-bottom)))}
+  #tabs{padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .phone{gap:5px}
   .meta>input,.datechip{min-height:38px;height:38px}
-  .sheet.mini .stageWrap{gap:3px}
+  .sheet.mini .step{--riser:14px}
+  .sheet.mini .riser{font-size:10px}
   .sheet.mini .screen{padding:2px;font-size:11px;margin-bottom:0}
   .sheet.mini .audience{display:none}
   .sheet.mini .step.off{flex-basis:20px}
+  #view.board{padding-bottom:8px}
   .panel{padding:6px;gap:6px;border-radius:14px}
   .seg button{min-height:34px}
   .stepper button{min-height:38px}
