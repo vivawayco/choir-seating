@@ -3,8 +3,50 @@ const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DAE_PARTS = { S: '소프라노', A: '알토', T: '테너', B: '베이스' };
 const ZONES = { T: ['테너', '#d5d3ea'], B: ['베이스', '#fde0cc'], S: ['소프라노', '#fff3b8'], A: ['알토', '#ebd6ee'] };
-const GENDER_COLOR = { M: '#143854', F: '#d9547a' };
+const GENDER_COLOR = { U: '#8a94a3', M: '#143854', F: '#d9547a' };
 const MAX_STEP_SEATS = 20;
+const GROUPS = { '유리바다': '유리바다(주일정오)', '천년성': '천년성(수요정오)', '찬양단': '찬양단' };
+const GENDER_NAME = { M: '남', F: '여', U: '성별 미정' };
+const inGroup = (p, g) => !g || !!p.groups?.includes(g);
+
+/* 파일 이름 "(전공)이름-나이-파트-전공.jpg" 을 읽는다 */
+function parseFileName(file) {
+  const base = file.replace(/\.[^.]+$/, '').normalize('NFC').trim();
+  const notes = [...base.matchAll(/\(([^)]*)\)/g)].map(m => m[1]).filter(n => n !== '전공');
+  const [name, age = '', part = ''] = base.replace(/\(.*?\)/g, '').split('-').map(s => s.trim());
+  if (base.includes('전공')) notes.unshift('전공');
+  return { name, age: /^\d{1,3}$/.test(age) ? age : '', part, memo: notes.join(', ') };
+}
+
+/* 사진 파일 목록을 인원에 반영한다. 같은 이름이라도 나이가 다르면 다른 사람. */
+function importEntries(entries, renames = {}) {
+  for (const p of state.people) if (renames[p.name] && p.team !== 'dan' && !p.groups?.length) p.name = renames[p.name];
+  const order = Object.keys(GROUPS);
+  let added = 0, updated = 0;
+  [...entries].sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group)).forEach((e, i) => {
+    const info = parseFileName(e.file);
+    if (!info.name) return;
+    const daePart = Object.keys(DAE_PARTS).find(k => DAE_PARTS[k] === info.part) || '';
+    const danPart = daePart ? '' : info.part;
+    const team = e.group === '찬양단' ? 'dan' : 'dae';
+    const same = p => p.name === info.name && (!daePart || !p.daePart || p.daePart === daePart);
+    let p = state.people.find(x => same(x) && x.groups?.includes(e.group) && (!x.age || x.age === info.age))
+      || state.people.find(x => same(x) && info.age && x.age === info.age)
+      || state.people.find(x => x.name === info.name && !x.age && !x.groups?.length && (team === 'dan' || x.team !== 'dan'));   // 예전 기록은 파일의 파트를 따른다
+    if (!p) {
+      p = { id: uid() + i, name: info.name, gender: daePart ? (daePart === 'T' || daePart === 'B' ? 'M' : 'F') : e.gender || 'U', team, daePart: '', danPart: '', photo: '', memo: '', active: true };
+      state.people.push(p); added++;
+    } else updated++;
+    p.age = info.age || p.age || '';
+    p.groups = [...new Set([...(p.groups || []), e.group].filter(Boolean))];
+    if (p.team !== team) p.team = 'both';
+    if (daePart) p.daePart = daePart;
+    if (danPart) p.danPart = danPart;
+    if (e.photo && (!p.photo || e.group !== '찬양단')) p.photo = e.photo;
+    if (info.memo && !(p.memo || '').includes(info.memo)) p.memo = [p.memo, info.memo].filter(Boolean).join(', ');
+  });
+  return { added, updated };
+}
 
 function el(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -165,7 +207,7 @@ function validLayout(type, l) {
 }
 function validState(d) {
   return !!d && d.v === 2 && Array.isArray(d.people) && Array.isArray(d.saved) && Array.isArray(d.log) &&
-    d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F'].includes(p.gender) && ['dan', 'dae', 'both'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
+    d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F', 'U'].includes(p.gender) && ['dan', 'dae', 'both'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
     validLayout('dan', d.current?.dan) && validLayout('dae', d.current?.dae) &&
     d.saved.every(s => typeof s.id === 'string' && ['dan', 'dae'].includes(s.type) && validLayout(s.type, s.layout));
 }

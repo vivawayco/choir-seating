@@ -174,3 +174,5 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 .settings .field>label{width:110px}
 @media(max-width:760px){#tabs button{font-size:13px}}
 .shot{display:block;width:100%;max-height:52vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
+.poolFilter{display:flex;gap:6px}
+.poolFilter>*{flex:1;width:0;padding:5px 8px;font-size:13px}

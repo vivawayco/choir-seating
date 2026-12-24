@@ -1,5 +1,6 @@
 /* 화면 구성, 인원 관리, 저장된 배치, 시작 */
-const filters = { q: '', part: '', gender: '', team: '' };
+const filters = { q: '', part: '', gender: '', team: '', group: '' };
+const poolFilter = { group: '', q: '' };
 let savedQuery = '';
 let gridPos = null;
 
@@ -95,10 +96,21 @@ function poolPanel() {
   const all = state.people.filter(p => inTeam(p, tab) && p.active && !placed.has(p.id));
   const order = p => tab === 'dae' ? 'SATB'.indexOf(p.daePart) : 0;
   all.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name, 'ko'));
+  const title = el('span'), items = el('div', { className: 'items' });
+  const group = select([['', '팀 전체'], ...Object.entries(GROUPS)], poolFilter.group);
+  const q = el('input', { type: 'search', placeholder: '이름 검색', value: poolFilter.q });
+  const draw = () => {
+    const hits = all.filter(p => inGroup(p, poolFilter.group) && nameHit(p.name, poolFilter.q));
+    title.textContent = `미배치 인원 ${hits.length}명`;
+    items.replaceChildren(...hits.map(p => personItem(p, () => tapPool(p.id), true)));
+    if (!hits.length) items.append(el('p', { className: 'muted', textContent: '미배치 인원이 없습니다. 자리의 사람을 여기로 끌면 빠집니다.' }));
+  };
+  group.onchange = () => { poolFilter.group = group.value; draw(); };
+  q.oninput = () => { poolFilter.q = q.value.trim(); draw(); };
+  draw();
   return el('aside', { className: 'pool card' },
-    el('h3', {}, `미배치 인원 ${all.length}명`, el('span', { className: 'muted', textContent: '길게 눌러 끌기' })),
-    el('div', { className: 'items' }, all.map(p => personItem(p, () => tapPool(p.id), true)),
-      all.length ? null : el('p', { className: 'muted', textContent: '미배치 인원이 없습니다. 자리의 사람을 여기로 끌면 빠집니다.' })));
+    el('h3', {}, title, el('span', { className: 'muted', textContent: '길게 눌러 끌기' })),
+    el('div', { className: 'poolFilter' }, group, q), items);
 }
 
 function counts() {
@@ -209,6 +221,7 @@ function peopleView() {
   const draw = () => {
     const hits = state.people.filter(p => nameHit(p.name, filters.q)
       && (!filters.gender || p.gender === filters.gender)
+      && inGroup(p, filters.group)
       && (!filters.team || inTeam(p, filters.team))
       && (!filters.part || p.daePart === filters.part || p.danPart === filters.part))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -216,7 +229,7 @@ function peopleView() {
     list.replaceChildren(...hits.map(p => el('button', { type: 'button', className: 'card pcard' + (p.active ? '' : ' inactive'), style: `--c:${GENDER_COLOR[p.gender]}`, onclick: () => editPerson(p) },
       p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' }) : el('span', { className: 'ph', textContent: '사진 없음' }),
       el('b', { textContent: p.name }),
-      el('span', { className: 'muted', textContent: [p.gender === 'M' ? '남' : '여', { dan: '찬양단', dae: '찬양대', both: '둘 다' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
+      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
   };
   q.oninput = () => { filters.q = q.value.trim(); draw(); };
   const filter = (key, options) => { const s = select(options, filters[key]); s.onchange = () => { filters[key] = s.value; draw(); }; return s; };
@@ -230,9 +243,10 @@ function peopleView() {
     el('div', { className: 'toolbar' }, btn('＋ 인원 등록', () => editPerson(null), 'primary'), btn('엑셀·CSV 불러오기', () => sheet.click()), btn('사진 여러 장 넣기', () => photos.click()),
       el('span', { className: 'grow' }), btn('전체 백업(JSON)', exportBackup), btn('백업 복원', () => restore.click()), sheet, photos, restore),
     el('div', { className: 'toolbar' }, q,
+      filter('group', [['', '팀 전체'], ...Object.entries(GROUPS)]),
       filter('team', [['', '소속 전체'], ['dan', '찬양단'], ['dae', '찬양대']]),
       filter('part', [['', '파트 전체'], ...Object.entries(DAE_PARTS), ...parts.map(p => [p, p])]),
-      filter('gender', [['', '성별 전체'], ['M', '남'], ['F', '여']]), total),
+      filter('gender', [['', '성별 전체'], ['M', '남'], ['F', '여'], ['U', '성별 미정']]), total),
     list];
 }
 
@@ -240,7 +254,7 @@ function editPerson(p) {
   const d = p || { name: '', gender: 'F', team: 'dan', danPart: '보컬', daePart: 'S', photo: '', memo: '', active: true };
   let photo = d.photo;
   const name = el('input', { value: d.name, maxLength: 20 });
-  const gender = select([['F', '여'], ['M', '남']], d.gender);
+  const gender = select([['F', '여'], ['M', '남'], ['U', '미정']], d.gender);
   const team = select([['dan', '찬양단'], ['dae', '찬양대'], ['both', '둘 다']], d.team);
   const daePart = select(Object.entries(DAE_PARTS), d.daePart || 'S');
   const preset = ['리더', '보컬'].includes(d.danPart) || !d.danPart;
@@ -250,12 +264,15 @@ function editPerson(p) {
   const sync = () => { rDae.hidden = team.value === 'dan'; rDan.hidden = team.value === 'dae'; rCustom.hidden = team.value === 'dae' || danPart.value !== ''; };
   team.onchange = danPart.onchange = sync; sync();
   const memo = el('textarea', { value: d.memo, rows: 2 });
+  const age = el('input', { type: 'number', min: 1, max: 120, value: d.age || '' });
+  const groupBoxes = Object.entries(GROUPS).map(([value, text]) => [el('input', { type: 'checkbox', value, checked: !!d.groups?.includes(value) }), text]);
+  const groups = el('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;flex:1' }, groupBoxes.map(([box, text]) => el('label', {}, box, ' ' + text)));
   const active = el('input', { type: 'checkbox', checked: d.active });
   const file = el('input', { type: 'file', accept: 'image/*' });
   const preview = el('img', { style: 'width:45px;height:60px;border-radius:6px;object-fit:cover', src: photo, hidden: !photo, alt: '' });
 
   const form = [el('h2', { textContent: p ? '인원 수정' : '인원 등록' }),
-  field('이름', name), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
+  field('이름', name), field('나이', age), field('팀', groups), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
   field('증명사진', el('div', { style: 'display:flex;gap:8px;align-items:center;flex:1;min-width:0' }, preview, file)),
   field('메모', memo), field('활동 중', active)];
   // 자르기 화면은 같은 창 안에서 보여 주고 끝나면 입력하던 내용을 그대로 되돌린다
@@ -280,7 +297,8 @@ function editPerson(p) {
         name: name.value.trim(), gender: gender.value, team: team.value,
         daePart: team.value === 'dan' ? d.daePart : daePart.value,
         danPart: team.value === 'dae' ? d.danPart : danPart.value || custom.value.trim(),
-        photo, memo: memo.value.trim(), active: active.checked
+        photo, memo: memo.value.trim(), active: active.checked,
+        age: age.value, groups: groupBoxes.filter(([box]) => box.checked).map(([box]) => box.value)
       };
       if (p) Object.assign(p, data); else state.people.push({ id: uid(), ...data });
       save(); closeDlg(); render();
@@ -324,23 +342,31 @@ function cropPhoto(file) {
       }, 'primary')));
   }));
 }
-/* 여러 장: 파일 이름과 같은 이름의 사람에게 넣는다 (없으면 알려줌) */
-async function bulkPhotos(files) {
-  let done = 0; const missed = [];
-  for (const f of files) {
-    const name = f.name.replace(/\.[^.]+$/, '').normalize('NFC').trim();
-    const matches = state.people.filter(p => p.name === name);
-    if (matches.length !== 1) { missed.push(f.name); continue; }
-    try {
-      const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
-      const c = el('canvas', { width: 300, height: 400 });
-      const k = Math.max(300 / bmp.width, 400 / bmp.height);
-      c.getContext('2d').drawImage(bmp, (300 - bmp.width * k) / 2, (400 - bmp.height * k) * .2, bmp.width * k, bmp.height * k);
-      matches[0].photo = c.toDataURL('image/jpeg', .82); done++;
-    } catch { missed.push(f.name); }
-  }
-  save(); render();
-  alert(`사진 ${done}장을 넣었습니다.` + (missed.length ? `\n\n이름이 하나로 맞지 않거나 읽지 못한 파일:\n${missed.join('\n')}` : ''));
+/* 여러 장: 파일 이름이 "이름-나이-파트" 또는 "이름". 팀을 고르면 없는 사람은 새로 등록 */
+function bulkPhotos(files) {
+  if (!files.length) return;
+  const group = select(Object.entries(GROUPS), '유리바다');
+  const gender = select([['U', '미정'], ['F', '여'], ['M', '남']], 'U');
+  const run = async () => {
+    closeDlg();
+    toast(`사진 ${files.length}장을 읽는 중…`);
+    const entries = [], failed = [];
+    for (const f of files) {
+      try {
+        const bmp = await createImageBitmap(f, { imageOrientation: 'from-image' });
+        const c = el('canvas', { width: 270, height: 360 });
+        const k = Math.max(270 / bmp.width, 360 / bmp.height);
+        c.getContext('2d').drawImage(bmp, (270 - bmp.width * k) / 2, (360 - bmp.height * k) * .2, bmp.width * k, bmp.height * k);
+        entries.push({ file: f.name, group: group.value, gender: gender.value, photo: c.toDataURL('image/jpeg', .78) });
+      } catch { failed.push(f.name); }
+    }
+    const r = importEntries(entries);
+    save(); render();
+    alert(`새로 ${r.added}명, 기존 ${r.updated}명에 반영했습니다.` + (failed.length ? `\n\n읽지 못한 파일:\n${failed.join('\n')}` : ''));
+  };
+  openDlg(el('h2', { textContent: `사진 ${files.length}장 넣기` }), field('팀', group), field('성별', gender),
+    el('p', { className: 'muted', textContent: '파일 이름: 이름-나이-파트 (예: 홍길동-30-테너). 성별은 파트가 소프라노·알토·테너·베이스면 자동입니다.' }),
+    el('div', { className: 'actions' }, btn('취소', closeDlg), btn('넣기', run, 'primary')));
 }
 
 /* ── 엑셀·CSV ── */
@@ -393,6 +419,12 @@ async function importBackup(file) {
   if (!file) return;
   try {
     const data = JSON.parse(await file.text());
+    if (data.type === 'people-pack') {
+      if (!data.entries?.every(e => typeof e.file === 'string' && GROUPS[e.group] && String(e.photo).startsWith('data:image/'))) throw new Error('인원 묶음 형식이 다릅니다');
+      const r = importEntries(data.entries, data.renames);
+      save(); render(); toast(`새로 ${r.added}명, 기존 ${r.updated}명에 반영했습니다`);
+      return;
+    }
     if (!validState(data)) throw new Error('이 앱의 백업 파일이 아닙니다');
     if (!confirm('지금 데이터를 모두 지우고 백업 파일 내용으로 바꿀까요?')) return;
     state = data; past.length = future.length = 0; sel = null;

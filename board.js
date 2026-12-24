@@ -113,7 +113,7 @@ const thumb = (p, cls = 'ph') => p.photo ? el('img', { className: cls, src: p.ph
 const partText = (p, t = tab) => t === 'dae' ? (DAE_PARTS[p.daePart] || '') : (p.danPart || '');
 function personItem(p, onclick, drag = false) {
   return el('button', { type: 'button', className: 'person' + (sel?.pid === p.id ? ' sel' : ''), onclick, style: `--c:${GENDER_COLOR[p.gender]}`, data: drag ? { drag: '1', pid: p.id } : {} },
-    thumb(p), el('b', { textContent: p.name }), el('small', { textContent: partText(p) }));
+    thumb(p), el('b', { textContent: p.name }), el('small', { textContent: [p.age, partText(p)].filter(Boolean).join(' · ') }));
 }
 
 /* ── 찬양단 무대 ── */
@@ -336,7 +336,9 @@ async function capture() {
   try {
     await document.fonts.ready;
     await Promise.all([...box.querySelectorAll('img')].map(i => i.decode().catch(() => { })));
-    return await html2canvas(box, { scale: 1.5, backgroundColor: '#ffffff', windowWidth: Math.max(1600, box.scrollWidth) });
+    // 휴대폰(특히 아이폰)은 그림이 너무 크면 만들지 못하므로 넓이를 제한
+    const scale = Math.min(1.5, Math.sqrt(12e6 / (box.scrollWidth * box.scrollHeight)));
+    return await html2canvas(box, { scale, backgroundColor: '#ffffff', windowWidth: Math.max(1600, box.scrollWidth) });
   } finally { box.remove(); }
 }
 const fileBase = () => `${cur().date}_${cur().name}_${tab === 'dan' ? '찬양단' : '찬양대'}`.replace(/[\\/:*?"<>|]/g, '-');
@@ -348,28 +350,31 @@ async function savePng() {
     const canvas = await capture();
     const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
     if (!blob) throw new Error('이미지가 너무 큽니다');
-    if (phone) photoDialog(blob, name); else download(blob, name);
+    if (phone) photoDialog(blob, name, canvas.toDataURL('image/png')); else download(blob, name);
   } catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
 }
 
 /* 휴대폰: 웹은 사진 앱에 몰래 넣을 수 없어서, 공유 창의 '이미지 저장'을 거친다.
    공유 창은 버튼을 누른 직후에만 열리므로 이미지를 먼저 만들고 버튼을 보여 준다. */
-function photoDialog(blob, name) {
+function photoDialog(blob, name, src) {
   const file = new File([blob], name, { type: 'image/png' });
-  const url = URL.createObjectURL(blob);
-  dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
+  const url = src;                          // data 주소라야 길게 눌러 저장이 잘 된다
+  const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp| Line\//i.test(navigator.userAgent);
+  const kakao = /KAKAOTALK/i.test(navigator.userAgent);
   const canShare = !!navigator.canShare?.({ files: [file] });
   const share = async () => {
     try { await navigator.share({ files: [file] }); closeDlg(); }
     catch (e) { if (e.name !== 'AbortError') toast('공유 창을 열지 못했습니다. 그림을 길게 눌러 저장해 주세요.'); }
   };
-  openDlg(el('h2', { textContent: '사진으로 저장' }),
+  openDlg(...[el('h2', { textContent: '사진으로 저장' }),
     el('img', { src: url, alt: '배치도 이미지', className: 'shot' }),
     el('p', { className: 'muted', textContent: canShare
       ? "[사진 앱에 저장]을 누른 뒤 '이미지 저장'이나 갤러리를 고르세요. 그림을 길게 눌러도 저장할 수 있습니다."
       : '그림을 길게 눌러 저장해 주세요.' }),
-    el('div', { className: 'actions' }, btn('닫기', closeDlg), btn('파일로 내려받기', () => download(blob, name)),
-      canShare ? btn('사진 앱에 저장', share, 'primary') : null));
+    inApp ? el('p', { className: 'muted', textContent: '카카오톡 등 앱 안의 화면에서는 저장이 막힐 수 있습니다. 크롬이나 사파리에서 열어 주세요.' }) : null,
+    el('div', { className: 'actions' }, btn('닫기', closeDlg),
+      kakao ? btn('크롬·사파리로 열기', () => location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href)) : null, btn('파일로 내려받기', () => download(blob, name)),
+      canShare ? btn('사진 앱에 저장', share, 'primary') : null)].filter(Boolean));
 }
 async function savePdf() {
   try {
