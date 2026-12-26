@@ -119,7 +119,7 @@ const thumb = (p, cls = 'ph') => p.photo ? el('img', { className: cls, src: p.ph
 const partText = (p, t = tab) => t === 'dae' ? (DAE_PARTS[p.daePart] || '') : (p.danPart || '');
 function personItem(p, onclick, drag = false) {
   return el('button', { type: 'button', className: 'person' + (sel?.pid === p.id ? ' sel' : ''), onclick, style: `--c:${GENDER_COLOR[p.gender]}`, data: drag ? { drag: '1', pid: p.id } : {} },
-    thumb(p), el('b', { textContent: p.name }), el('small', { textContent: [p.age, partText(p)].filter(Boolean).join(' · ') }));
+    thumb(p), el('b', { textContent: p.name }), el('small', { textContent: [ageOf(p), partText(p)].filter(Boolean).join(' · ') }));
 }
 
 /* ── 찬양단 무대 ── */

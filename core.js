@@ -5,7 +5,11 @@ const DAE_PARTS = { S: '소프라노', A: '알토', T: '테너', B: '베이스' 
 const ZONES = { T: ['테너', '#d5d3ea'], B: ['베이스', '#fde0cc'], S: ['소프라노', '#fff3b8'], A: ['알토', '#ebd6ee'] };
 const GENDER_COLOR = { U: '#8a94a3', M: '#143854', F: '#d9547a' };
 const MAX_STEP_SEATS = 20;
-const GROUPS = { '유리바다': '유리바다(주일정오)', '천년성': '천년성(수요정오)', '찬양단': '찬양단', '하음성': '하음성' };
+const GROUPS = { '유리바다': '유리바다(주일정오)', '천년성': '천년성(수요정오)', '찬양단': '찬양단', '하음성': '하음성',
+  '목포': '목포', '여수': '여수', '순천': '순천', '송하': '송하', '광양': '광양', '나주': '나주', '해남': '해남' };
+/* 나이는 적어 넣은 해(ageYear)를 기준으로 1월 1일마다 한 살씩 오른다. 해 기록이 없는 예전 값은 2026년 */
+const thisYear = () => new Date().getFullYear();
+const ageOf = p => p.age ? String(Number(p.age) + thisYear() - (p.ageYear || 2026)) : '';
 const GENDER_NAME = { M: '남', F: '여', U: '성별 미정' };
 const inGroup = (p, g) => !g || !!p.groups?.includes(g);
 
@@ -30,14 +34,14 @@ function importEntries(entries, renames = {}) {
     const danPart = daePart ? '' : info.part;
     const team = e.group === '찬양단' ? 'dan' : 'dae';
     const same = p => p.name === info.name && (!daePart || !p.daePart || p.daePart === daePart);
-    let p = state.people.find(x => same(x) && x.groups?.includes(e.group) && (!x.age || x.age === info.age))
-      || state.people.find(x => same(x) && info.age && x.age === info.age)
+    let p = state.people.find(x => same(x) && x.groups?.includes(e.group) && (!x.age || ageOf(x) === info.age))
+      || state.people.find(x => same(x) && info.age && ageOf(x) === info.age)
       || state.people.find(x => x.name === info.name && !x.age && !x.groups?.length && (team === 'dan' || x.team !== 'dan'));   // 예전 기록은 파일의 파트를 따른다
     if (!p) {
       p = { id: uid() + i, name: info.name, gender: daePart ? (daePart === 'T' || daePart === 'B' ? 'M' : 'F') : e.gender || 'U', team, daePart: '', danPart: '', photo: '', memo: '', active: true };
       state.people.push(p); added++;
     } else updated++;
-    p.age = info.age || p.age || '';
+    if (info.age) { p.age = info.age; p.ageYear = thisYear(); } else p.age = p.age || '';
     p.groups = [...new Set([...(p.groups || []), e.group].filter(Boolean))];
     if (p.team !== team && p.team !== 'help') p.team = 'both';
     if (daePart) p.daePart = daePart;

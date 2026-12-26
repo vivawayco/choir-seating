@@ -560,7 +560,7 @@ function peopleView() {
     list.replaceChildren(...hits.map(p => el('button', { type: 'button', className: 'card pcard' + (p.active ? '' : ' inactive'), style: `--c:${GENDER_COLOR[p.gender]}`, onclick: () => editPerson(p) },
       p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' }) : el('span', { className: 'ph', textContent: '사진 없음' }),
       el('b', { textContent: p.name }),
-      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, p.height && `${p.height}cm`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다', help: '협조인원' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
+      el('span', { className: 'muted', textContent: [p.age && `${ageOf(p)}세`, p.height && `${p.height}cm`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다', help: '협조인원' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
   };
   q.oninput = () => { filters.q = q.value.trim(); draw(); };
   const filter = (key, options) => { const s = select(options, filters[key]); s.onchange = () => { filters[key] = s.value; draw(); }; return s; };
@@ -595,7 +595,7 @@ function editPerson(p) {
   const sync = () => { rDae.hidden = team.value === 'dan'; rDan.hidden = team.value === 'dae'; rCustom.hidden = team.value === 'dae' || danPart.value !== ''; };
   team.onchange = danPart.onchange = sync; sync();
   const memo = el('textarea', { value: d.memo, rows: 2 });
-  const age = el('input', { type: 'number', min: 1, max: 120, value: d.age || '' });
+  const age = el('input', { type: 'number', min: 1, max: 120, value: ageOf(d) });
   const height = el('input', { type: 'number', inputMode: 'numeric', min: 50, max: 250, value: d.height || '', placeholder: 'cm' });
   const groupBoxes = Object.entries(GROUPS).map(([value, text]) => [el('input', { type: 'checkbox', value, checked: !!d.groups?.includes(value) }), text]);
   const groups = el('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;flex:1' }, groupBoxes.map(([box, text]) => el('label', {}, box, ' ' + text)));
@@ -645,7 +645,7 @@ function editPerson(p) {
         daePart: team.value === 'dan' ? d.daePart : daePart.value,
         danPart: team.value === 'dae' ? d.danPart : danPart.value || custom.value.trim(),
         photo, memo: memo.value.trim(), active: active.checked,
-        age: age.value, height: height.value, groups: groupBoxes.filter(([box]) => box.checked).map(([box]) => box.value)
+        age: age.value, ageYear: thisYear(), height: height.value, groups: groupBoxes.filter(([box]) => box.checked).map(([box]) => box.value)
       };
       if (p) Object.assign(p, data); else state.people.push({ id: uid(), ...data });
       save(); closeDlg(); render();
