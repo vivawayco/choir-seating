@@ -2,7 +2,7 @@
 const $ = s => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const DAE_PARTS = { S: '소프라노', A: '알토', T: '테너', B: '베이스' };
-const ZONES = { T: ['테너', '#d5d3ea'], B: ['베이스', '#fde0cc'], S: ['소프라노', '#fff3b8'], A: ['알토', '#ebd6ee'] };
+const ZONES = { T: ['테너', '#d5d3ea'], B: ['베이스', '#ebd6ee'], S: ['소프라노', '#fff3b8'], A: ['알토', '#fde0cc'] };
 const GENDER_COLOR = { U: '#8a94a3', M: '#143854', F: '#d9547a' };
 const MAX_STEP_SEATS = 20;
 const GROUPS = { '유리바다': '유리바다(주일정오)', '천년성': '천년성(수요정오)', '찬양단': '찬양단', '하음성': '하음성',
