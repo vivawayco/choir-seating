@@ -464,6 +464,14 @@ function listView(type) {
 }
 
 /* ── 인원 관리 ── */
+let pasteTarget = null;          // 인원 창이 열려 있을 때 Ctrl+V로 받은 사진을 넣을 곳
+document.addEventListener('paste', e => {
+  if (!dlg.open || !pasteTarget?.node.isConnected) return;
+  const image = [...e.clipboardData?.files || []].find(f => f.type.startsWith('image/'));
+  if (!image) return;            // 글자 붙여넣기는 그대로 둔다
+  e.preventDefault();
+  pasteTarget.use(image);
+});
 function peopleView() {
   const q = el('input', { type: 'search', placeholder: '이름 · 초성 검색', value: filters.q });
   const list = el('div', { className: 'plist' });
@@ -521,20 +529,35 @@ function editPerson(p) {
   const file = el('input', { type: 'file', accept: 'image/*' });
   const preview = el('img', { style: 'width:45px;height:60px;border-radius:6px;object-fit:cover', src: photo, hidden: !photo, alt: '' });
 
-  const form = [el('h2', { textContent: p ? '인원 수정' : '인원 등록' }),
-  field('이름', name), field('나이', age), field('팀', groups), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
-  field('증명사진', el('div', { style: 'display:flex;gap:8px;align-items:center;flex:1;min-width:0' }, preview, file)),
-  field('메모', memo), field('활동 중', active)];
-  // 자르기 화면은 같은 창 안에서 보여 주고 끝나면 입력하던 내용을 그대로 되돌린다
-  file.onchange = async () => {
-    if (!file.files[0]) return;
+  const hint = '사진을 복사한 뒤 [붙여넣기]를 누르거나 Ctrl+V';
+  const note = el('p', { className: 'muted pasteNote', textContent: hint });
+  const usePhoto = async image => {
+    note.textContent = hint;
     try {
-      const result = await cropPhoto(file.files[0]);
+      const result = await cropPhoto(image);
       if (result) { photo = result; preview.src = result; preview.hidden = false; }
     } catch { alert('이 사진은 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.'); }
-    file.value = '';
     openDlg(...form);
   };
+  file.onchange = async () => {
+    if (!file.files[0]) return;
+    await usePhoto(file.files[0]);
+    file.value = '';
+  };
+  const paste = btn('📋 붙여넣기', async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find(t => t.startsWith('image/'));
+        if (type) return usePhoto(await item.getType(type));
+      }
+      note.textContent = '복사해 둔 사진이 없습니다. 사진을 먼저 복사해 주세요.';
+    } catch { note.textContent = '붙여넣기가 허용되지 않았습니다. 다시 누르고 "붙여넣기 허용"을 선택해 주세요.'; }
+  });
+  const form = [el('h2', { textContent: p ? '인원 수정' : '인원 등록' }),
+  field('이름', name), field('나이', age), field('팀', groups), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
+  field('증명사진', el('div', { className: 'photoPick' }, preview, file, paste)), note,
+  field('메모', memo), field('활동 중', active)];
+  // 자르기 화면은 같은 창 안에서 보여 주고 끝나면 입력하던 내용을 그대로 되돌린다
   form.push(el('div', { className: 'actions' },
     p ? btn('삭제', () => {
       if (!confirm(`${p.name} 님을 삭제할까요? 모든 배치에서 빈자리가 됩니다.`)) return;
@@ -553,6 +576,7 @@ function editPerson(p) {
       if (p) Object.assign(p, data); else state.people.push({ id: uid(), ...data });
       save(); closeDlg(); render();
     }, 'primary')));
+  pasteTarget = { node: form[0], use: usePhoto };
   openDlg(...form);
 }
 

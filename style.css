@@ -196,6 +196,9 @@ dialog h2{font-size:17px;margin-bottom:14px}
 .field>label{width:72px;flex:none;color:var(--mute);font-size:13px}
 .field>input,.field>select,.field>textarea{flex:1}
 .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
+.photoPick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1;min-width:0}
+.photoPick input[type=file]{flex:1;width:0;min-width:140px}
+.pasteNote{margin:-4px 0 10px 80px}
 .picklist{max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .picklist .person{cursor:pointer;min-height:52px}
 .crop{width:240px;height:320px;margin:0 auto 10px;overflow:hidden;position:relative;background:#222;border-radius:10px;touch-action:none;cursor:move}
