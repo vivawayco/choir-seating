@@ -122,7 +122,7 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .cell.div{border-right:3px solid #111}
 .cell .ph{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#fff;font-weight:700;font-size:13px;color:#fff;flex:none}
 .cell img.ph{object-fit:cover;display:block}
-.cell .nm{font-size:11px;font-weight:700;height:18px;line-height:18px;white-space:nowrap}
+.cell .nm{font-size:clamp(7px,calc(var(--cw) * .28),11px);font-weight:700;height:18px;line-height:18px;white-space:nowrap}
 .cell.painting{box-shadow:inset 0 0 0 3px var(--focus)}
 .colno{width:var(--cw);text-align:center;font-weight:700;font-size:12px;color:var(--mute);padding:8px 0;border-right:1px solid #aab3be;border-bottom:1px solid #aab3be;background:#fff}
 .colno.first{border-left:1px solid #aab3be}
@@ -137,6 +137,23 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .paintbar .gridset .field{margin:0}
 .paintbar .gridset .field>label{width:auto}
 .paintbar .gridset input{width:90px}
+
+/* 가운데 몇 줄 보기 */
+.showset{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;white-space:nowrap}
+.showset input{width:62px;text-align:center;padding:0 4px}
+.showset button{min-width:38px;padding:0 10px}
+.showset small{font-weight:500;color:#b5651d}
+
+/* ── 저장 목록 (찬양단·찬양대 첫 화면) ── */
+.listView{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+.listHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px}
+.listHead h2{font-size:18px}
+.listItem{display:flex;align-items:center;gap:8px;padding:8px}
+.listItem .open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:0;background:none;text-align:left;min-height:56px;padding:4px 10px;white-space:normal}
+.listItem .open b{font-size:17px}
+.listItem .open span{font-size:13px;color:var(--mute)}
+.listItem .side{display:flex;gap:6px}
+.listItem.draft{border-color:var(--leader);background:#fff8ec}
 
 /* ── 선택·검색 표시 ── */
 .pill.sel,.cell.sel{outline:3px solid var(--focus);outline-offset:1px;z-index:2}
@@ -233,7 +250,13 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   #cloud[data-s=error]{background:#f0a020!important}
   #barActions{display:flex;order:3;margin-left:auto;gap:2px;align-items:center}
   #barActions .icon{border:0;width:42px;background:none}
-  #barActions .primary{min-height:38px;padding:0 18px;margin-left:4px}
+  #barActions .primary{min-height:38px;padding:0 16px;margin-left:4px}
+  #barActions .back{border:0;background:var(--soft);min-height:36px;padding:0 10px;margin-right:2px;font-weight:700}
+  #barActions .icon{width:38px}
+  .showset{justify-content:center}
+  .showset button{min-width:44px}
+  .showset input{width:58px;min-height:44px}
+  .showset small{font-size:11px}
 
   /* 아래: 탭 막대 */
   #tabs{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:max(18px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:25;touch-action:none}
@@ -272,7 +295,7 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .phone>.gridScroll{flex:1 1 0;min-height:0;max-height:none;padding:6px;overscroll-behavior:none;touch-action:pan-x pinch-zoom;display:flex;flex-direction:column}
   .phone>.gridScroll>.dae{margin:auto 0;flex:none}
   .phone .rowtool{left:-6px}
-  .phone .rowtool button{min-height:34px;width:30px}
+  .phone .rowtool button{min-height:0;height:min(34px,calc(var(--cw) * .66 + 6px));width:30px}
 
   /* 아래 조절판 */
   .panel{flex:none;background:#fff;border:1px solid var(--line);border-radius:16px;padding:10px;box-shadow:0 -2px 12px #17212b0d;display:flex;flex-direction:column;gap:10px}
