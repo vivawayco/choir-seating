@@ -22,36 +22,38 @@ function iconBtn(name, label, onclick, className = '') {
   return b;
 }
 
-/* 가운데 구분선에서 양옆으로 몇 줄을 보일지. 0이면 전체. 모든 배치에 똑같이 적용 */
+/* 쓴 숫자는 보일 전체 줄 수. 가운데에서 반씩 나누고 홀수면 하나를 뺀다 (15 → 양옆 7줄씩). 모든 배치에 똑같이 적용 */
 const maxSide = l => l.cols - midCol(l);
+const wanted = () => state.show ?? (state.side || 0) * 2;          // side: 예전의 '양옆 줄 수' 설정
 function sideCount(l) {
-  const n = state.side ?? Math.ceil((state.show || 0) / 2);       // show: 예전의 '전체 줄 수' 설정
-  return n > 0 && n < maxSide(l) ? n : 0;
+  const n = Math.floor(wanted() / 2);
+  return n > 0 && n < maxSide(l) ? n : 0;                          // 0이면 전체
 }
 function daeView(l) {
   const n = sideCount(l);
   if (!n || search) return undefined;                    // 이름을 찾을 때는 전체에서
   return { r0: 0, r1: l.rows - 1, c0: Math.max(0, midCol(l) - n), c1: Math.min(l.cols, midCol(l) + n) - 1 };
 }
-function setSide(n) {
-  n = Math.max(0, Math.round(n) || 0);
-  if (n >= maxSide(cur())) n = 0;
-  if (n === sideCount(cur())) return render();
-  state.side = n; delete state.show;
+function setShown(total) {
+  total = Math.max(0, Math.round(total) || 0);
+  if (total === 1) total = 2;
+  if (Math.floor(total / 2) >= maxSide(cur())) total = 0;
+  if (total === wanted()) return render();
+  state.show = total; delete state.side;
   $('.gridScroll')?.remove(); gridPos = null;            // 보이는 위치를 새로 잡는다
   save(); render();
 }
 function showPicker(l) {
   const n = sideCount(l);
-  const input = el('input', { type: 'number', inputMode: 'numeric', min: 1, max: maxSide(l), value: n || maxSide(l) });
-  input.setAttribute('aria-label', '가운데에서 양옆으로 보일 줄 수');
-  input.onchange = () => setSide(Number(input.value));
+  const input = el('input', { type: 'number', inputMode: 'numeric', min: 2, max: l.cols, value: n ? wanted() : l.cols });
+  input.setAttribute('aria-label', '가운데를 기준으로 보일 전체 줄 수');
+  input.onchange = () => setShown(Number(input.value));
   const view = daeView(l);
   const hidden = view ? Object.keys(l.cells).filter(k => { const c = Number(k.split(',')[1]); return c < view.c0 || c > view.c1; }).length : 0;
   return el('div', { className: 'showset' },
-    el('span', { textContent: '가운데부터 양옆' }),
-    btn('−', () => setSide((n || maxSide(l)) - 1)), input, el('span', { textContent: '줄' }), btn('＋', () => setSide((n || maxSide(l)) + 1)),
-    btn('전체', () => setSide(0), n ? '' : 'on'),
+    el('span', { textContent: n ? `가운데부터 양옆 ${n}줄씩` : '가운데 기준 전체 보기' }),
+    btn('−', () => setShown((n ? n * 2 : l.cols) - 2)), input, el('span', { textContent: '줄' }), btn('＋', () => setShown((n ? n * 2 : l.cols) + 2)),
+    btn('전체', () => setShown(0), n ? '' : 'on'),
     hidden ? el('small', { textContent: `가려진 ${hidden}명` }) : null);
 }
 
@@ -167,15 +169,15 @@ function gridSettings(l) {
   const sizeInput = (value, max) => el('input', { type: 'number', min: 1, max, value });
   const cols = sizeInput(l.cols, 60), rows = sizeInput(l.rows, 12);
   cols.onchange = rows.onchange = () => resize(Number(cols.value), Number(rows.value));
-  const away = [...new Set(l.dividers.map(d => Math.abs(d - midCol(l))).filter(n => n > 0))].sort((a, b) => a - b);
-  const div = el('input', { value: away.join(', '), placeholder: '예) 5' });
+  const away = [...new Set(l.dividers.map(d => Math.abs(d - midCol(l)) * 2).filter(n => n > 0))].sort((a, b) => a - b);
+  const div = el('input', { value: away.join(', '), placeholder: '예) 10' });
   div.onchange = () => change('dae', '구분선 변경', () => {
     const l = cur(), mid = midCol(l);
-    const picked = div.value.split(/[^0-9]+/).map(Number).filter(n => n > 0);
+    const picked = div.value.split(/[^0-9]+/).map(n => Math.floor(Number(n) / 2)).filter(n => n > 0);
     l.dividers = [...new Set(picked.flatMap(n => [mid - n, mid + n]).filter(d => d > 0 && d < l.cols))].sort((a, b) => a - b);
   });
   return el('details', { className: 'gridset' }, el('summary', { textContent: '격자 설정' }),
-    field('칸 수', cols), field('줄 수', rows), field('양옆 구분선', div), el('p', { className: 'muted', textContent: '가운데에서 몇 줄 뒤에 검은 선을 그을지' }));
+    field('칸 수', cols), field('줄 수', rows), field('양옆 구분선', div), el('p', { className: 'muted', textContent: '10을 쓰면 가운데에서 양옆 5줄 뒤에 검은 선' }));
 }
 function paintButtons() {
   return [...Object.entries(ZONES), ['none', ['지우기', '#fff']]].map(([k, [zname, color]]) => {
