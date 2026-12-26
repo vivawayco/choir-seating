@@ -342,7 +342,8 @@ function poolPanel() {
 
 function counts() {
   const placed = [...placedIds()].map(person);
-  const unplaced = state.people.filter(p => inTeam(p, tab) && p.active).length - placed.filter(p => p.active && inTeam(p, tab)).length;
+  const counted = p => p.active && p.team !== 'help' && inTeam(p, tab);
+  const unplaced = state.people.filter(counted).length - placed.filter(counted).length;
   const items = tab === 'dae'
     ? Object.entries(DAE_PARTS).map(([k, n]) => el('span', {}, el('i', { style: `background:${ZONES[k][1]};border:1px solid #0003` }), `${n} ${placed.filter(p => p.daePart === k).length}명`))
     : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, el('i', { style: `background:${GENDER_COLOR[k]}` }), `${n} ${placed.filter(p => p.gender === k).length}명`));
@@ -516,14 +517,14 @@ function peopleView() {
     const hits = state.people.filter(p => nameHit(p.name, filters.q)
       && (!filters.gender || p.gender === filters.gender)
       && inGroup(p, filters.group)
-      && (!filters.team || inTeam(p, filters.team))
+      && (!filters.team || (filters.team === 'help' ? p.team === 'help' : p.team !== 'help' && inTeam(p, filters.team)))
       && (!filters.part || p.daePart === filters.part || p.danPart === filters.part))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
     total.textContent = `${hits.length} / ${state.people.length}명`;
     list.replaceChildren(...hits.map(p => el('button', { type: 'button', className: 'card pcard' + (p.active ? '' : ' inactive'), style: `--c:${GENDER_COLOR[p.gender]}`, onclick: () => editPerson(p) },
       p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' }) : el('span', { className: 'ph', textContent: '사진 없음' }),
       el('b', { textContent: p.name }),
-      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, p.height && `${p.height}cm`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
+      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, p.height && `${p.height}cm`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다', help: '협조인원' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
   };
   q.oninput = () => { filters.q = q.value.trim(); draw(); };
   const filter = (key, options) => { const s = select(options, filters[key]); s.onchange = () => { filters[key] = s.value; draw(); }; return s; };
@@ -538,7 +539,7 @@ function peopleView() {
       el('span', { className: 'grow' }), btn('전체 백업(JSON)', exportBackup), btn('백업 복원', () => restore.click()), sheet, photos, restore),
     el('div', { className: 'toolbar filters' }, q,
       filter('group', [['', '팀 전체'], ...Object.entries(GROUPS)]),
-      filter('team', [['', '소속 전체'], ['dan', '찬양단'], ['dae', '찬양대']]),
+      filter('team', [['', '소속 전체'], ['dan', '찬양단'], ['dae', '찬양대'], ['help', '협조인원']]),
       filter('part', [['', '파트 전체'], ...Object.entries(DAE_PARTS), ...parts.map(p => [p, p])]),
       filter('gender', [['', '성별 전체'], ['M', '남'], ['F', '여'], ['U', '성별 미정']]), total),
     list];
@@ -549,7 +550,7 @@ function editPerson(p) {
   let photo = d.photo;
   const name = el('input', { value: d.name, maxLength: 20 });
   const gender = select([['F', '여'], ['M', '남'], ['U', '미정']], d.gender);
-  const team = select([['dan', '찬양단'], ['dae', '찬양대'], ['both', '둘 다']], d.team);
+  const team = select([['dan', '찬양단'], ['dae', '찬양대'], ['both', '둘 다'], ['help', '협조인원']], d.team);
   const daePart = select(Object.entries(DAE_PARTS), d.daePart || 'S');
   const preset = ['리더', '보컬'].includes(d.danPart) || !d.danPart;
   const danPart = select([['리더', '리더'], ['보컬', '보컬'], ['', '직접 입력']], preset ? d.danPart || '보컬' : '');
@@ -704,7 +705,7 @@ async function importSheet(file) {
       if (!name) continue;
       const part = get('파트'), teamText = get('소속');
       const dae = Object.keys(DAE_PARTS).find(k => DAE_PARTS[k] === part || k === part.toUpperCase()) || '';
-      const team = /둘|모두/.test(teamText) || (teamText.includes('단') && teamText.includes('대')) ? 'both'
+      const team = teamText.includes('협조') ? 'help' : /둘|모두/.test(teamText) || (teamText.includes('단') && teamText.includes('대')) ? 'both'
         : teamText.includes('대') ? 'dae' : teamText.includes('단') ? 'dan' : dae ? 'dae' : 'dan';
       const g = get('성별');
       const gender = /^(남|m)/i.test(g) ? 'M' : /^(여|f)/i.test(g) ? 'F' : null;
@@ -712,7 +713,7 @@ async function importSheet(file) {
       if (found) {
         if (gender) found.gender = gender;
         if (dae) found.daePart = dae; else if (part) found.danPart = part;
-        if (found.team !== team && (teamText || part)) found.team = teamText ? team : 'both';
+        if (found.team !== team && (teamText || (part && found.team !== 'help'))) found.team = teamText ? team : 'both';
         updated++;
       } else {
         state.people.push({ id: uid(), name, gender: gender || (dae === 'T' || dae === 'B' ? 'M' : 'F'), team, daePart: dae, danPart: dae ? '' : part || '보컬', photo: '', memo: get('메모'), active: true });

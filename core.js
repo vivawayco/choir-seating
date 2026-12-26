@@ -39,7 +39,7 @@ function importEntries(entries, renames = {}) {
     } else updated++;
     p.age = info.age || p.age || '';
     p.groups = [...new Set([...(p.groups || []), e.group].filter(Boolean))];
-    if (p.team !== team) p.team = 'both';
+    if (p.team !== team && p.team !== 'help') p.team = 'both';
     if (daePart) p.daePart = daePart;
     if (danPart) p.danPart = danPart;
     if (e.photo && (!p.photo || e.group !== '찬양단')) p.photo = e.photo;
@@ -166,7 +166,7 @@ async function load() {
 }
 
 const person = id => state.people.find(p => p.id === id);
-const inTeam = (p, tab) => p.team === tab || p.team === 'both';
+const inTeam = (p, tab) => p.team === tab || p.team === 'both' || p.team === 'help';   // 협조인원은 두 배치 모두에 세울 수 있다
 function log(tab, text) {
   state.log.unshift({ t: Date.now(), tab, text });
   state.log.length = Math.min(state.log.length, 300);
@@ -208,7 +208,7 @@ function validLayout(type, l) {
 }
 function validState(d) {
   return !!d && d.v === 2 && Array.isArray(d.people) && Array.isArray(d.saved) && Array.isArray(d.log) &&
-    d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F', 'U'].includes(p.gender) && ['dan', 'dae', 'both'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
+    d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F', 'U'].includes(p.gender) && ['dan', 'dae', 'both', 'help'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
     validLayout('dan', d.current?.dan) && validLayout('dae', d.current?.dae) &&
     d.saved.every(s => typeof s.id === 'string' && ['dan', 'dae'].includes(s.type) && validLayout(s.type, s.layout));
 }
