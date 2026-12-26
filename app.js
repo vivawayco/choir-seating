@@ -330,9 +330,9 @@ function poolPanel() {
   const q = el('input', { type: 'search', placeholder: '이름 검색', value: poolFilter.q });
   const draw = () => {
     const hits = all.filter(p => inGroup(p, poolFilter.group) && nameHit(p.name, poolFilter.q));
-    title.textContent = `미배치 인원 ${hits.length}명`;
+    title.textContent = '인원 목록';
     items.replaceChildren(...hits.map(p => personItem(p, () => tapPool(p.id), true)));
-    if (!hits.length) items.append(el('p', { className: 'muted', textContent: '미배치 인원이 없습니다. 자리의 사람을 여기로 끌면 빠집니다.' }));
+    if (!hits.length) items.append(el('p', { className: 'muted', textContent: '고를 수 있는 사람이 없습니다. 자리의 사람을 여기로 끌면 빠집니다.' }));
   };
   group.onchange = () => { poolFilter.group = group.value; draw(); };
   q.oninput = () => { poolFilter.q = q.value.trim(); draw(); };
@@ -344,12 +344,10 @@ function poolPanel() {
 
 function counts() {
   const placed = [...placedIds()].map(person);
-  const counted = p => p.active && p.team !== 'help' && inTeam(p, tab);
-  const unplaced = state.people.filter(counted).length - placed.filter(counted).length;
   const items = tab === 'dae'
     ? Object.entries(DAE_PARTS).map(([k, n]) => el('span', {}, el('i', { style: `background:${ZONES[k][1]};border:1px solid #0003` }), `${n} ${placed.filter(p => p.daePart === k).length}명`))
     : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, el('i', { style: `background:${GENDER_COLOR[k]}` }), `${n} ${placed.filter(p => p.gender === k).length}명`));
-  return el('div', { className: 'counts' }, items, el('b', { textContent: `배치 ${placed.length}명 · 미배치 ${Math.max(0, unplaced)}명` }));
+  return el('div', { className: 'counts' }, items, el('b', { textContent: `배치 ${placed.length}명` }));
 }
 
 function logBox() {
@@ -375,7 +373,7 @@ function resize(cols, rows) {
   rows = Math.min(12, Math.max(1, Math.round(rows) || 5));
   const outside = k => { const [r, c] = k.split(',').map(Number); return r >= rows || c >= cols; };
   const lost = Object.keys(cur().cells).filter(outside).length;
-  if (lost && !confirm(`${lost}명이 격자를 벗어나 미배치가 됩니다. 계속할까요?`)) return render();
+  if (lost && !confirm(`${lost}명이 격자를 벗어나 자리에서 빠집니다. 계속할까요?`)) return render();
   change('dae', `격자 ${cols}칸 × ${rows}줄`, () => {
     const l = cur(); l.cols = cols; l.rows = rows;
     for (const key of ['cells', 'zones']) Object.keys(l[key]).filter(outside).forEach(k => delete l[key][k]);

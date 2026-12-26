@@ -1,6 +1,6 @@
 /* 찬양단·찬양대 배치 화면: 그리기, 끌어 놓기, 두 번 눌러 바꾸기, 출력 */
 let tab = 'dan';
-let sel = null;                 // {pid} 미배치 목록에서 고른 사람 | {ref} 고른 자리
+let sel = null;                 // {pid} 인원 목록에서 고른 사람 | {ref} 고른 자리
 let paint = null;               // 구역 색칠: null 또는 'T'|'B'|'S'|'A'|'none'
 let paintAnchor = null;
 let insertMode = false;
@@ -99,7 +99,7 @@ function picker(ref) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
   const choose = p => { closeDlg(); moveTo({ pid: p.id }, ref); };
   const draw = () => list.replaceChildren(...found().map(p => personItem(p, () => choose(p))),
-    ...(found().length ? [] : [el('p', { className: 'muted', textContent: '고를 수 있는 미배치 인원이 없습니다.' })]));
+    ...(found().length ? [] : [el('p', { className: 'muted', textContent: '고를 수 있는 사람이 없습니다.' })]));
   q.oninput = draw;
   const group = select([['', '팀 전체'], ...Object.entries(GROUPS)], poolFilter.group);
   group.style.cssText = 'width:100%;margin-bottom:6px';
