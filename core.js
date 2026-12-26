@@ -73,7 +73,14 @@ function select(options, value) {
 
 const dlg = $('#dlg');
 const pageScroller = () => getComputedStyle($('#view')).overflowY === 'auto' ? $('#view') : document.scrollingElement;
-function openDlg(...nodes) { dlg.replaceChildren(...nodes); if (!dlg.open) dlg.showModal(); }
+/* 창을 열 때 첫 칸에 저절로 초점이 가면 휴대폰에서 목록·키보드가 바로 튀어나오므로, 창 자체에 둔다 */
+function openDlg(...nodes) {
+  const start = el('span', { tabIndex: -1, className: 'focusStart' });
+  start.setAttribute('autofocus', '');
+  dlg.replaceChildren(start, ...nodes);
+  if (!dlg.open) dlg.showModal();
+}
+document.addEventListener('touchstart', () => { }, { passive: true });   // 아이폰에서도 누르는 느낌(:active)이 나오게
 const closeDlg = () => dlg.close();
 
 let toastTimer;

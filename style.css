@@ -368,3 +368,20 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .stepper button{min-height:38px}
   .nudge button,.controls .toggle{min-height:44px}
 }
+
+/* ── 부드러운 누름과 화면 전환 ── */
+dialog:focus,.focusStart{outline:none}
+button,.datechip,.person,.listItem,.tools button,.chk,summary,.cell,.pill{transition:transform .22s cubic-bezier(.2,.8,.2,1),background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,filter .18s ease,opacity .18s ease}
+input,select,textarea{transition:border-color .18s ease,box-shadow .18s ease}
+button:not(:disabled):active,.datechip:active,summary:active{transform:scale(.96);filter:brightness(.95);transition-duration:.06s}
+.person:not(:disabled):active,.listItem .open:active{transform:scale(.985)}
+.pill:not(:disabled):active{transform:scale(.93)}
+button.cell:active{transform:none;filter:brightness(.88)}
+dialog[open]{animation:sheetIn .28s cubic-bezier(.2,.8,.2,1)}
+dialog[open]::backdrop{animation:fadeIn .28s ease}
+#toast:not([hidden]){animation:fadeIn .2s ease}
+#selbar:not([hidden]){animation:fadeIn .18s ease}
+@keyframes sheetIn{from{opacity:0;transform:translateY(16px) scale(.99)}}
+@keyframes fadeIn{from{opacity:0}}
+@media(max-width:760px),(pointer:coarse){@keyframes sheetIn{from{transform:translateY(100%)}}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}dialog[open],dialog[open]::backdrop,#toast,#selbar{animation:none!important}}
