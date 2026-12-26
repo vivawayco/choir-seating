@@ -162,11 +162,11 @@ function renderSelbar() {
       el('div', {}, one('−', right, -1), el('span', { textContent: '오른쪽 간격' }), one('＋', right, 1)));
   };
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }),
-    tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
-    ...(sel.ref && tab === 'dan' ? [space()] : []),
-    ...(sel.ref ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
+    tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', lockedEntry(tab) ? '' : sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
+    ...(sel.ref && tab === 'dan' && !lockedEntry(tab) ? [space()] : []),
+    ...(sel.ref && !lockedEntry(tab) ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
       btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
-    btn('취소', () => { sel = null; render(); }));
+    btn(lockedEntry(tab) ? '닫기' : '취소', () => { sel = null; render(); }));
   // 휴대폰: 조절판 자리를 그대로 둔 채 그 위를 덮는다 (배치도가 움직이거나 커지지 않게)
   const panel = $('.phone > .panel');
   bar.style.minHeight = '';
@@ -179,14 +179,14 @@ function renderSelbar() {
 /* ── 배치 탭 ── */
 function dateInput(l) {
   const date = el('input', { type: 'date', value: l.date });
-  date.onchange = () => date.value && change(tab, `날짜 변경 ${date.value}`, () => cur().date = date.value);
+  date.onchange = () => date.value && !takenByOther(tab, date.value, cur().name) && change(tab, `날짜 변경 ${date.value}`, () => cur().date = date.value);
   return date;
 }
 function nameInput(l) {
   const name = el('input', { value: l.name, placeholder: '모임명', maxLength: 40 });
   name.setAttribute('list', 'meetings');
   name.setAttribute('aria-label', '모임명');
-  name.onchange = () => change(tab, `모임명 변경 ${name.value}`, () => cur().name = name.value.trim());
+  name.onchange = () => !takenByOther(tab, cur().date, name.value.trim()) && change(tab, `모임명 변경 ${name.value}`, () => cur().name = name.value.trim());
   return name;
 }
 function findBox() {
@@ -271,7 +271,7 @@ function moreSheet() {
       act('PDF로 저장', savePdf),
       act('인쇄', () => window.print()),
       act('저장 목록으로', () => go(tab))),
-    ...(tab === 'dae' ? [gridSettings(l)] : []),
+    ...(tab === 'dae' && !lockedEntry(tab) ? [gridSettings(l)] : []),
     logBox(),
     el('div', { className: 'actions' }, btn('닫기', closeDlg)));
 }
@@ -286,8 +286,10 @@ function phoneBoard(l) {
   return [el('div', { className: 'phone' },
     el('div', { className: 'meta' }, chip, nameInput(l), meetingList()),
     counts(),
+    lockedEntry(tab) ? lockNotice(lockedEntry(tab)) : null,
     tab === 'dan' ? danSheet(l, true) : el('div', { className: 'gridScroll' }, daeGrid(l, true, daeView(l))),
-    tab === 'dan' ? stepPanel() : daePanel())];
+    lockedEntry(tab) ? (tab === 'dae' ? el('section', { className: 'panel' }, showPicker(l), btn('보이는 구역 저장', () => savePng(true))) : null)
+      : tab === 'dan' ? stepPanel() : daePanel())];
 }
 
 function deskBoard(l) {
@@ -301,7 +303,7 @@ function deskBoard(l) {
   const tools = el('div', { className: 'boardTools' }, counts(), el('span', { className: 'grow' }),
     el('div', { className: 'group3' }, btn('인쇄', () => window.print()), btn('PNG', () => savePng()),
       tab === 'dae' ? btn('보이는 구역 PNG', () => savePng(true)) : null, btn('PDF', savePdf)));
-  const main = el('div', { className: 'boardCol' }, head, tools);
+  const main = el('div', { className: 'boardCol' }, head, tools, lockedEntry(tab) ? lockNotice(lockedEntry(tab)) : null);
   if (tab === 'dan') main.append(danSheet(l, true), stepSettings());
   else main.append(
     el('div', { className: 'paintbar' }, btn('구역 색칠', togglePaint, paint ? 'on' : ''), btn('끼워넣기', toggleInsert, insertMode ? 'on' : ''),
@@ -381,13 +383,44 @@ function resize(cols, rows) {
   });
 }
 
+/* ── 저장한 사람만 수정 ── (DB에도 같은 규칙의 잠금이 걸려 있다) */
+const myId = () => user?.id || meta.member || null;
+const myProfile = () => user?.user_metadata || meta.profile || {};
+const myLabel = () => [myProfile().name, myProfile().duty].filter(Boolean).join(' ');
+const owns = s => !s.owner || s.owner === myId();           // 예전에 저장해 주인이 없는 배치는 처음 저장한 사람 것이 된다
+const ownerName = s => s.by || '이름 미설정';
+const byText = s => s.owner ? `저장: ${ownerName(s)}${s.owner === myId() ? ' (나)' : ''}` : '저장한 사람 기록 없음';
+/* 지금 열어 둔 배치가 다른 사람이 저장한 것이면 그 항목 */
+const lockedEntry = type => { const s = sameEntry(type, state.current[type]); return s && !owns(s) ? s : null; };
+const lockText = s => `${ownerName(s)} 님이 저장한 배치라 보기만 할 수 있습니다`;
+/* 날짜·모임명을 바꿔 남의 배치와 겹치지 않게 */
+function takenByOther(type, date, name) {
+  const s = sameEntry(type, { date, name });
+  if (!s || owns(s)) return false;
+  toast(`그 날짜·모임명은 ${ownerName(s)} 님이 이미 저장했습니다`); render();
+  return true;
+}
+function copyMine(s) {
+  metaDialog('복사해서 내 배치 만들기', { date: s.layout.date, name: s.layout.name + ' (복사)' }, (date, name) => {
+    if (takenByOther(s.type, date, name)) return;
+    if (sameEntry(s.type, { date, name }) && !confirm('같은 날짜·모임명의 배치가 있습니다. 덮어쓸까요?')) return;
+    const next = { ...structuredClone(state.current[s.type]), date, name };
+    closeDlg(); change(s.type, `복사: ${layoutTitle(next)}`, () => state.current[s.type] = next, true);
+    store(s.type, next); save(); openEditor(s.type); toast('내 배치로 복사했습니다');
+  });
+}
+const lockNotice = s => el('div', { className: 'lockNote' }, el('span', { textContent: '🔒 ' + lockText(s) }), btn('복사해서 내 것으로', () => copyMine(s), 'primary'));
+
 /* ── 저장된 배치 ── */
 const sameEntry = (type, l) => state.saved.find(s => s.type === type && s.layout.date === l.date && s.layout.name === l.name);
 function store(type, layout) {
   const found = sameEntry(type, layout);
+  if (found && !owns(found)) return false;
+  const mine = myId() ? { owner: myId(), by: myLabel() } : {};
   const copy = structuredClone(layout);
-  if (found) Object.assign(found, { layout: copy, updated: Date.now() });
-  else state.saved.push({ id: uid(), type, layout: copy, updated: Date.now() });
+  if (found) Object.assign(found, { layout: copy, updated: Date.now() }, mine);
+  else state.saved.push({ id: uid(), type, layout: copy, updated: Date.now(), ...mine });
+  return true;
 }
 function metaDialog(title, base, onOk) {
   const date = el('input', { type: 'date', value: base.date });
@@ -403,9 +436,9 @@ function metaDialog(title, base, onOk) {
 function saveNow() {
   const l = cur();
   if (!l.date || !l.name) return toast('위쪽에 날짜와 모임명을 입력해 주세요');
-  store(tab, l);
+  if (!store(tab, l)) return toast(lockText(lockedEntry(tab)));
   log(tab, `저장: ${layoutTitle(l)}`);
-  save(); render(); toast(`저장했습니다: ${layoutTitle(l)}`);
+  save(); render(); toast(myId() && !myLabel() ? '저장했습니다. [설정]에서 이름·사명을 적어 주세요' : `저장했습니다: ${layoutTitle(l)}`);
 }
 function savedView() {
   const q = el('input', { type: 'search', placeholder: '날짜(12/27, 2026-12) 또는 모임명 검색', value: savedQuery, style: 'width:min(320px,100%)' });
@@ -424,22 +457,23 @@ function savedView() {
   return [el('div', { className: 'toolbar' }, q), list];
 }
 function entryRow(s) {
-  const use = (layout, text) => { tab = s.type; editing[tab] = true; sel = null; gridPos = null; change(s.type, text, () => state.current[s.type] = layout); render(); };
+  const use = (layout, text) => { tab = s.type; editing[tab] = true; sel = null; gridPos = null; change(s.type, text, () => state.current[s.type] = layout, true); render(); };
   return el('div', { className: 'entry' },
     el('span', { className: `tag ${s.type}`, textContent: s.type === 'dan' ? '찬양단' : '찬양대' }),
-    el('b', { textContent: s.layout.name }),
+    el('b', {}, s.layout.name, el('small', { className: 'byline', textContent: byText(s) })),
     btn('불러오기', () => use(structuredClone(s.layout), `불러오기: ${layoutTitle(s.layout)}`)),
     btn('복사해서 새로 만들기', () => metaDialog('지난 배치를 복사해서 새로 만들기', { date: nextSunday(), name: s.layout.name }, (date, name) => {
       const next = { ...structuredClone(s.layout), date, name };
+      if (takenByOther(s.type, date, name)) return;
       if (sameEntry(s.type, next) && !confirm('같은 날짜·모임명의 배치가 있습니다. 덮어쓸까요?')) return;
       store(s.type, next); closeDlg();
       use(next, `복사: ${layoutTitle(s.layout)} → ${layoutTitle(next)}`);
       save(); toast('복사했습니다. 고친 뒤 [저장]을 누르세요.');
     }), 'primary'),
-    btn('삭제', () => {
+    owns(s) ? btn('삭제', () => {
       if (!confirm(`${s.layout.date} ${s.layout.name} 배치를 삭제할까요?`)) return;
       state.saved = state.saved.filter(x => x !== s); save(); render();
-    }, 'danger'));
+    }, 'danger') : null);
 }
 
 /* ── 찬양단·찬양대 탭의 첫 화면: 저장 목록 ── */
@@ -450,7 +484,7 @@ function draftOf(type) {
   const l = state.current[type];
   const used = type === 'dae' ? Object.keys(l.cells).length : l.steps.some(s => s.seats.some(x => x.p));
   const saved = sameEntry(type, l);
-  return used && (!saved || stable(saved.layout) !== stable(l)) ? l : null;
+  return used && (!saved || (owns(saved) && stable(saved.layout) !== stable(l))) ? l : null;
 }
 function openEditor(type) {
   tab = type; editing[type] = true; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; gridZoom = 1;
@@ -460,7 +494,7 @@ function openLayout(type, layout, text) {
   const draft = draftOf(type);
   if (draft && (draft.date !== layout.date || draft.name !== layout.name)
     && !confirm(`저장하지 않은 작업(${layoutTitle(draft)})이 있습니다. 버리고 열까요?`)) return false;
-  change(type, text, () => state.current[type] = layout);
+  change(type, text, () => state.current[type] = layout, true);
   openEditor(type);
   return true;
 }
@@ -477,22 +511,24 @@ function listView(type) {
   const draft = draftOf(type);
   const items = state.saved.filter(s => s.type === type)
     .sort((a, b) => b.layout.date.localeCompare(a.layout.date) || (b.updated || 0) - (a.updated || 0));
-  const card = (title, sub, open, extra, className = '') => el('div', { className: 'card listItem ' + className },
-    el('button', { type: 'button', className: 'open', onclick: open }, el('b', { textContent: title }), el('span', { textContent: sub })),
+  const card = (title, sub, open, extra, className = '', by = '') => el('div', { className: 'card listItem ' + className },
+    el('button', { type: 'button', className: 'open', onclick: open }, el('b', { textContent: title }), el('span', { textContent: sub }),
+      by ? el('small', { className: 'byline', textContent: by }) : null),
     extra);
   const rows = items.map(s => card(dayLabel(s.layout.date), `${s.layout.name} · ${placedCount(type, s.layout)}명`,
     () => openLayout(type, structuredClone(s.layout), `불러오기: ${layoutTitle(s.layout)}`),
     el('div', { className: 'side' },
       btn('복사', () => metaDialog('복사해서 새로 만들기', { date: nextSunday(), name: s.layout.name }, (date, name) => {
         const next = { ...structuredClone(s.layout), date, name };
+        if (takenByOther(type, date, name)) return;
         if (sameEntry(type, next) && !confirm('같은 날짜·모임명의 배치가 있습니다. 덮어쓸까요?')) return;
         if (!openLayout(type, next, `복사: ${layoutTitle(s.layout)} → ${layoutTitle(next)}`)) return;
         store(type, next); save(); render(); toast('복사했습니다. 고친 뒤 [저장]을 누르세요.');
       })),
-      btn('삭제', () => {
+      owns(s) ? btn('삭제', () => {
         if (!confirm(`${s.layout.date} ${s.layout.name} 배치를 삭제할까요?`)) return;
         state.saved = state.saved.filter(x => x !== s); save(); render();
-      }, 'danger'))));
+      }, 'danger') : null), '', byText(s)));
   return [el('div', { className: 'listView' },
     el('div', { className: 'listHead' }, el('h2', { textContent: `${TITLES[type]} 저장 목록` }), btn('＋ 새 배치', () => newLayout(type), 'primary')),
     draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type), null, 'draft') : null,
@@ -739,6 +775,8 @@ async function importBackup(file) {
     }
     if (!validState(data)) throw new Error('이 앱의 백업 파일이 아닙니다');
     if (!confirm('지금 데이터를 모두 지우고 백업 파일 내용으로 바꿀까요?')) return;
+    const others = state.saved.filter(s => !owns(s));
+    data.saved = [...others, ...data.saved.filter(s => !others.some(o => o.id === s.id || (o.type === s.type && o.layout.date === s.layout.date && o.layout.name === s.layout.name)))];
     state = data; past.length = future.length = 0; sel = null;
     await save(); render(); toast('복원했습니다');
   } catch (e) { alert('복원하지 못했습니다: ' + e.message); }
@@ -763,7 +801,18 @@ function settingsView() {
     if (message.textContent.startsWith('바꿨습니다')) form.reset();
     submit.disabled = false;
   };
-  return [form, el('div', { className: 'card settings' }, el('h2', { textContent: '계정' }),
+  const myName = el('input', { value: myProfile().name || '', maxLength: 20, autocomplete: 'name' });
+  const duty = el('input', { value: myProfile().duty || '', maxLength: 20, placeholder: '예) 총무, 파트장' });
+  const note = el('p', { className: 'muted', textContent: '저장한 배치에 이 이름과 사명이 표시됩니다.' });
+  const info = el('form', { className: 'card settings' }, el('h2', { textContent: '내 정보' }), field('이름', myName), field('사명', duty), note,
+    el('div', { className: 'actions' }, el('button', { type: 'submit', className: 'primary', textContent: '저장' })));
+  info.onsubmit = async e => {
+    e.preventDefault();
+    if (!myName.value.trim()) return note.textContent = '이름을 적어 주세요.';
+    note.textContent = '저장하는 중…';
+    note.textContent = await saveProfile(myName.value.trim(), duty.value.trim());
+  };
+  return [info, form, el('div', { className: 'card settings' }, el('h2', { textContent: '계정' }),
     el('p', { textContent: user?.email || '인터넷에 연결되면 표시됩니다' }),
     el('p', { className: 'muted', textContent: '로그아웃하기 전까지 이 기기에서는 로그인이 유지됩니다.' }),
     el('div', { className: 'actions' }, btn('로그아웃', logout, 'danger')))];

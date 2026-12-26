@@ -152,6 +152,10 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .listItem .open b{font-size:17px}
 .listItem .open span{font-size:13px;color:var(--mute)}
 .listItem .side{display:flex;gap:6px}
+.byline{display:block;font-size:12px;font-weight:500;color:var(--mute)}
+.lockNote{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px;padding:8px 8px 8px 12px;border-radius:10px;background:#fff4dc;border:1px solid var(--leader);font-size:13px;font-weight:600}
+.lockNote span{min-width:0}
+.lockNote~.gridScroll .rowtool{visibility:hidden}
 .listItem.draft{border-color:var(--leader);background:#fff8ec}
 
 /* ── 선택·검색 표시 ── */

@@ -75,6 +75,7 @@ function tapSlot(ref) {
   if (paint) return;
   if (sel) {
     const src = sel;
+    if (lockedEntry(tab)) { sel = src.ref !== ref && getAt(ref) && person(getAt(ref)) ? { ref } : null; return render(); }
     if (src.ref === ref) { sel = null; return render(); }
     if (isBlocked(ref)) return toast('비움 자리입니다');
     sel = null; moveTo(src, ref); render();
@@ -82,6 +83,7 @@ function tapSlot(ref) {
   else picker(ref);
 }
 function tapPool(pid) {
+  if (lockedEntry(tab)) return toast(lockText(lockedEntry(tab)));
   if (sel?.ref && getAt(sel.ref)) { const to = sel.ref; sel = null; moveTo({ pid }, to); }
   else sel = sel?.pid === pid ? null : { pid };
   render();
@@ -89,6 +91,7 @@ function tapPool(pid) {
 
 /* 빈 자리를 눌렀을 때: 검색해서 고르기 + 자리 종류 바꾸기 */
 function picker(ref) {
+  if (lockedEntry(tab)) return toast(lockText(lockedEntry(tab)));
   const placed = placedIds();
   const q = el('input', { type: 'search', placeholder: '이름 · 초성 검색', style: 'width:100%' });
   const list = el('div', { className: 'picklist' });
@@ -343,7 +346,7 @@ function endDrag(commit) {
 }
 document.addEventListener('pointerdown', e => {
   const node = e.target.closest('[data-drag]');
-  if (!node || e.button > 0) return;
+  if (!node || e.button > 0 || lockedEntry(tab)) return;
   const src = node.dataset.pid ? { pid: node.dataset.pid } : { ref: node.dataset.slot };
   drag = { src, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, touch: e.pointerType !== 'mouse', id: e.pointerId, paint: !!paint && !!node.dataset.slot };
   if (drag.touch) drag.timer = setTimeout(startDrag, 260);

@@ -51,8 +51,13 @@ async function push() {
     check(res);
     meta.version = 1;
   } else {
-    const rows = check(await sb.from('choir_doc').update({ data, version: meta.version + 1, updated_at: new Date().toISOString() })
-      .eq('id', 1).eq('version', meta.version).select('version'));
+    const res = await sb.from('choir_doc').update({ data, version: meta.version + 1, updated_at: new Date().toISOString() })
+      .eq('id', 1).eq('version', meta.version).select('version');
+    if (res.error?.message?.includes('choir_owner')) {      // 남의 배치를 바꾼 내용은 버리고 DB 것을 다시 받는다
+      meta.version = -1; await pull();
+      return toast('다른 사람이 저장한 배치는 바꿀 수 없어 DB 내용으로 되돌렸습니다.');
+    }
+    const rows = check(res);
     if (!rows.length) return pull();                        // 내가 모르는 새 내용이 있음
     meta.version = rows[0].version;
   }
@@ -123,6 +128,7 @@ async function signedIn(account) {
   // 인터넷이 잠깐 끊긴 경우: 전에 확인된 계정이면 그대로 들여보낸다
   if (res.error && meta.member !== account.id) return lock('연결하지 못했습니다. 인터넷을 확인하고 다시 로그인해 주세요.');
   user = account;
+  meta.profile = { name: account.user_metadata?.name, duty: account.user_metadata?.duty };
   meta.member = account.id; idbPut('sync-meta', meta);
   unlock();
   setStatus(res.error ? 'error' : 'off');
@@ -141,6 +147,17 @@ async function logout() {
   await forget();
   tab = 'dan'; render();
   lock('로그아웃했습니다.');
+}
+
+async function saveProfile(name, duty) {
+  if (!user || !sb) return '인터넷에 연결된 뒤에 다시 해 주세요.';
+  const { data, error } = await sb.auth.updateUser({ data: { name, duty } });
+  if (error) return '저장하지 못했습니다: ' + error.message;
+  user = data.user; meta.profile = { name, duty }; idbPut('sync-meta', meta);
+  const mine = state.saved.filter(s => s.owner === user.id);   // 내가 저장한 배치의 표시도 새 이름으로
+  mine.forEach(s => s.by = myLabel());
+  if (mine.length) save();
+  return '저장했습니다.';
 }
 
 async function changePassword(current, next) {

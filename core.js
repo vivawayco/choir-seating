@@ -176,7 +176,9 @@ function log(tab, text) {
 const past = [], future = [];
 const snapshot = () => JSON.stringify(state.current);
 /* 배치를 바꾸는 모든 작업은 이 함수를 거친다 */
-function change(tab, text, fn) {
+function change(tab, text, fn, loading = false) {
+  const locked = !loading && lockedEntry(tab);             // 남이 저장한 배치는 고치지 않는다
+  if (locked) { toast(lockText(locked)); return render(); }
   const before = snapshot();
   fn();
   if (snapshot() === before) return;
