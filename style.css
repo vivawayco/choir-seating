@@ -100,10 +100,7 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .legend i{width:20px}
 .audience{text-align:center;font-weight:700;color:var(--navy);margin-top:8px;font-size:clamp(11px,1.4cqw,15px)}
 
-/* 전체 사람 간격 */
-.gapset{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;white-space:nowrap}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:11px;padding:3px;gap:3px}
-.gapset .seg{flex:1}
 .seg button{border:0;background:transparent;border-radius:9px;min-height:32px;padding:0 14px}
 .seg button.on{background:#fff;box-shadow:0 1px 4px #17212b26}
 
@@ -305,8 +302,6 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .seg button{border:0;background:transparent;border-radius:9px;min-height:44px;padding:0;display:flex;align-items:center;justify-content:center;gap:5px}
   .seg button b{font-size:15px}
   .seg button small{font-size:12px;color:var(--mute)}
-  .gapset{padding-left:4px}
-  .gapset .seg button{min-height:38px}
   .controls{display:flex;gap:8px;align-items:stretch}
   .stepper{display:flex;align-items:center;flex:1;justify-content:space-between;background:var(--soft);border-radius:11px;padding:3px}
   .stepper button{width:50px;min-height:48px;padding:0;font-size:20px;border:0;box-shadow:0 1px 3px #17212b1f}
@@ -355,7 +350,7 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .sheet.mini .step.off{flex-basis:20px}
   #view.board{padding-bottom:8px}
   .panel{padding:6px;gap:6px;border-radius:14px}
-  .seg button,.gapset .seg button{min-height:32px}
+  .seg button{min-height:32px}
   .stepper button{min-height:38px}
   .nudge button,.controls .toggle{min-height:44px}
 }

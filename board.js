@@ -138,15 +138,7 @@ function spaceSeat(ref, d) {
   change('dan', `${Number(ref.split(':')[0]) + 1}단 간격 ${d > 0 ? '넓힘' : '좁힘'}`, () => slotOf(ref).sp = sp);
 }
 
-/* 전체 사람 간격: 자리 폭에서 비워 두는 비율 */
-const GAPS = [['좁게', .06], ['보통', .18], ['넓게', .3]];
-const gapLevel = l => GAPS[l.gap] ? l.gap : 1;
-function gapPicker() {
-  const now = gapLevel(cur());
-  return el('div', { className: 'gapset' }, el('span', { textContent: '사람 간격' }),
-    el('div', { className: 'seg' }, GAPS.map(([name], i) => btn(name, () => change('dan', `사람 간격 ${name}`, () => cur().gap = i), i === now ? 'on' : ''))));
-}
-
+const SEAT_GAP = .3;   // 자리 폭에서 사람 사이로 비워 두는 비율 (한 사람만 더 띄우려면 이름을 눌러 조절)
 function danSheet(l, live) {
   const phone = live && isTouchLayout();   // 휴대폰: 같은 모양, 단을 누르면 아래 조절판의 대상이 바뀐다
   const sheet = el('div', { className: phone ? 'sheet mini' : 'sheet' });
@@ -163,7 +155,7 @@ function danSheet(l, live) {
   const widths = phone ? [100, 97, 94, 91] : [100, 94, 88, 82];
   const [from, band] = phone ? [5, 90] : [10, 80];   // 모든 단이 같은 가로 좌표를 써야 세로줄이 맞는다
   // 이름표 폭(무대 폭의 %)과, 이름 세 글자가 그 안에 들어가는 글자 크기
-  const pillWidth = band * 2 / span * (1 - GAPS[gapLevel(l)][1]);
+  const pillWidth = band * 2 / span * (1 - SEAT_GAP);
   wrap.style.setProperty('--fs', Math.min(phone ? 3.8 : 1.7, pillWidth / 2.95).toFixed(2) + 'cqw');
   for (let s = 3; s >= 0; s--) {
     const st = l.steps[s];
