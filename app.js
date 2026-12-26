@@ -22,33 +22,36 @@ function iconBtn(name, label, onclick, className = '') {
   return b;
 }
 
-/* 가운데를 기준으로 정한 줄(세로줄) 수만 보여 준다. 0이면 전체 */
-const shownCount = l => state.show > 0 && state.show < l.cols ? state.show : 0;   // 모든 배치에 똑같이 적용
-function daeView(l) {
-  const n = shownCount(l);
-  if (!n || search) return undefined;                    // 이름을 찾을 때는 전체에서
-  const c0 = Math.floor((l.cols - n) / 2);
-  return { r0: 0, r1: l.rows - 1, c0, c1: c0 + n - 1 };
+/* 가운데 구분선에서 양옆으로 몇 줄을 보일지. 0이면 전체. 모든 배치에 똑같이 적용 */
+const maxSide = l => l.cols - midCol(l);
+function sideCount(l) {
+  const n = state.side ?? Math.ceil((state.show || 0) / 2);       // show: 예전의 '전체 줄 수' 설정
+  return n > 0 && n < maxSide(l) ? n : 0;
 }
-function setShown(n) {
-  n = Math.round(n) || 0;
-  if (n >= cur().cols) n = 0;
-  n = Math.max(0, n);
-  if (n === shownCount(cur())) return render();
-  gridPos = null;
-  state.show = n; save(); render();
+function daeView(l) {
+  const n = sideCount(l);
+  if (!n || search) return undefined;                    // 이름을 찾을 때는 전체에서
+  return { r0: 0, r1: l.rows - 1, c0: Math.max(0, midCol(l) - n), c1: Math.min(l.cols, midCol(l) + n) - 1 };
+}
+function setSide(n) {
+  n = Math.max(0, Math.round(n) || 0);
+  if (n >= maxSide(cur())) n = 0;
+  if (n === sideCount(cur())) return render();
+  state.side = n; delete state.show;
+  $('.gridScroll')?.remove(); gridPos = null;            // 보이는 위치를 새로 잡는다
+  save(); render();
 }
 function showPicker(l) {
-  const n = shownCount(l);
-  const input = el('input', { type: 'number', inputMode: 'numeric', min: 1, max: l.cols, value: n || l.cols });
-  input.setAttribute('aria-label', '가운데 기준으로 보일 줄 수');
-  input.onchange = () => setShown(Number(input.value));
+  const n = sideCount(l);
+  const input = el('input', { type: 'number', inputMode: 'numeric', min: 1, max: maxSide(l), value: n || maxSide(l) });
+  input.setAttribute('aria-label', '가운데에서 양옆으로 보일 줄 수');
+  input.onchange = () => setSide(Number(input.value));
   const view = daeView(l);
   const hidden = view ? Object.keys(l.cells).filter(k => { const c = Number(k.split(',')[1]); return c < view.c0 || c > view.c1; }).length : 0;
   return el('div', { className: 'showset' },
-    el('span', { textContent: '가운데' }),
-    btn('−', () => setShown((n || l.cols) - 1)), input, el('span', { textContent: '줄' }), btn('＋', () => setShown((n || l.cols) + 1)),
-    btn('전체', () => setShown(0), n ? '' : 'on'),
+    el('span', { textContent: '가운데부터 양옆' }),
+    btn('−', () => setSide((n || maxSide(l)) - 1)), input, el('span', { textContent: '줄' }), btn('＋', () => setSide((n || maxSide(l)) + 1)),
+    btn('전체', () => setSide(0), n ? '' : 'on'),
     hidden ? el('small', { textContent: `가려진 ${hidden}명` }) : null);
 }
 
@@ -56,16 +59,16 @@ function showPicker(l) {
 function fitBoard() {
   const grid = $('.gridScroll');
   if (!grid) return;
-  const dae = grid.querySelector('.dae'), phone = !!grid.closest('.phone'), n = shownCount(cur());
+  const dae = grid.querySelector('.dae'), phone = !!grid.closest('.phone'), side = sideCount(cur()), v = daeView(cur());
   dae.style.removeProperty('--cw');
   const sizes = [];
   if (phone) sizes.push(Math.min(64, ((grid.clientHeight - 56) / cur().rows - 22) / 1.333));   // 56 = 칸 번호 줄과 여백
-  if (n && !search) {
+  if (side && v) {
     if (!phone) sizes.push(((innerHeight * .72 - 56) / cur().rows - 22) / 1.333);        // PC에서도 모든 줄이 한눈에
     const tool = dae.querySelector('.rowtool')?.offsetWidth || 0;
-    sizes.push(Math.min(phone ? 64 : 90, (grid.clientWidth - (phone ? 13 : 22) - tool) / n));
+    sizes.push(Math.min(phone ? 64 : 90, (grid.clientWidth - (phone ? 13 : 22) - tool) / (v.c1 - v.c0 + 1)));
   }
-  if (sizes.length) dae.style.setProperty('--cw', Math.floor(Math.max(20, Math.min(...sizes))) + 'px');
+  if (sizes.length) dae.style.setProperty('--cw', Math.floor(Math.max(side && v ? 15 : 20, Math.min(...sizes))) + 'px');
   grid.style.touchAction = phone && grid.scrollHeight > grid.clientHeight + 1 ? 'pan-x pan-y pinch-zoom' : '';   // 줄이 아주 많을 때만
 }
 let wasTouch = isTouchLayout();
@@ -164,10 +167,15 @@ function gridSettings(l) {
   const sizeInput = (value, max) => el('input', { type: 'number', min: 1, max, value });
   const cols = sizeInput(l.cols, 60), rows = sizeInput(l.rows, 12);
   cols.onchange = rows.onchange = () => resize(Number(cols.value), Number(rows.value));
-  const div = el('input', { value: l.dividers.join(', '), placeholder: '14, 24' });
-  div.onchange = () => change('dae', '구분선 변경', () => cur().dividers = [...new Set(div.value.split(/[^0-9]+/).map(Number).filter(n => n > 0 && n < cur().cols))].sort((a, b) => a - b));
+  const away = [...new Set(l.dividers.map(d => Math.abs(d - midCol(l))).filter(n => n > 0))].sort((a, b) => a - b);
+  const div = el('input', { value: away.join(', '), placeholder: '예) 5' });
+  div.onchange = () => change('dae', '구분선 변경', () => {
+    const l = cur(), mid = midCol(l);
+    const picked = div.value.split(/[^0-9]+/).map(Number).filter(n => n > 0);
+    l.dividers = [...new Set(picked.flatMap(n => [mid - n, mid + n]).filter(d => d > 0 && d < l.cols))].sort((a, b) => a - b);
+  });
   return el('details', { className: 'gridset' }, el('summary', { textContent: '격자 설정' }),
-    field('칸 수', cols), field('줄 수', rows), field('구분선', div));
+    field('칸 수', cols), field('줄 수', rows), field('양옆 구분선', div), el('p', { className: 'muted', textContent: '가운데에서 몇 줄 뒤에 검은 선을 그을지' }));
 }
 function paintButtons() {
   return [...Object.entries(ZONES), ['none', ['지우기', '#fff']]].map(([k, [zname, color]]) => {

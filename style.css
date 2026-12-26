@@ -120,13 +120,14 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .cell.top{border-top:1px solid #aab3be}
 .cell.first{border-left:1px solid #aab3be}
 .cell.div{border-right:3px solid #111}
-.cell .ph{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#fff;font-weight:700;font-size:13px;color:#fff;flex:none}
+.cell .ph{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;background:#fff;font-weight:700;font-size:min(13px,calc(var(--cw) * .36));white-space:nowrap;overflow:hidden;color:#fff;flex:none}
 .cell img.ph{object-fit:cover;display:block}
-.cell .nm{font-size:clamp(7px,calc(var(--cw) * .28),11px);font-weight:700;height:18px;line-height:18px;white-space:nowrap}
+.cell .nm{font-size:clamp(5.5px,calc(var(--cw) * .28),11px);font-weight:700;height:18px;line-height:18px;white-space:nowrap}
 .cell.painting{box-shadow:inset 0 0 0 3px var(--focus)}
 .colno{width:var(--cw);text-align:center;font-weight:700;font-size:12px;color:var(--mute);padding:8px 0;border-right:1px solid #aab3be;border-bottom:1px solid #aab3be;background:#fff}
 .colno.first{border-left:1px solid #aab3be}
 .colno.div{border-right:3px solid #111}
+.cell.mid,.colno.mid{border-right:3px solid #e5383b}
 .rowtool{position:sticky;left:-10px;z-index:3;background:#fff;display:flex;flex-direction:column;justify-content:center;gap:4px;padding-right:6px}
 .rowtool button{min-height:28px;width:28px;padding:0;font-size:11px}
 .paintbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -142,6 +143,7 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .showset{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;white-space:nowrap}
 .showset input{width:62px;text-align:center;padding:0 4px}
 .showset button{min-width:38px;padding:0 10px}
+.showset{flex-wrap:wrap}
 .showset small{font-weight:500;color:#b5651d}
 
 /* ── 저장 목록 (찬양단·찬양대 첫 화면) ── */
@@ -253,7 +255,8 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   #barActions .primary{min-height:38px;padding:0 16px;margin-left:4px}
   #barActions .back{border:0;background:var(--soft);min-height:36px;padding:0 10px;margin-right:2px;font-weight:700}
   #barActions .icon{width:38px}
-  .showset{justify-content:center}
+  .showset{justify-content:center;row-gap:2px}
+  .showset>span:first-child{flex:1 0 100%;text-align:center}
   .showset button{min-width:44px}
   .showset input{width:58px;min-height:44px}
   .showset small{font-size:11px}

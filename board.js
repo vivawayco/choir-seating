@@ -225,10 +225,13 @@ function stepSettings() {
 }
 
 /* ── 찬양대 격자 ── */
+const midCol = l => Math.floor(l.cols / 2);                       // 이 칸부터 오른쪽
+const fromMid = (l, c) => c < midCol(l) ? midCol(l) - c : c - midCol(l) + 1;
+
 function daeGrid(l, live, view) {
   const { r0, r1, c0, c1 } = view || { r0: 0, r1: l.rows - 1, c0: 0, c1: l.cols - 1 };   // view: 일부만 그릴 때
   const g = el('div', { className: 'dae', style: `grid-template-columns:${live ? 'auto ' : ''}repeat(${c1 - c0 + 1},var(--cw))` });
-  const edge = c => (c === c0 ? ' first' : '') + (l.dividers.includes(c + 1) ? ' div' : '');
+  const edge = c => (c === c0 ? ' first' : '') + (l.dividers.includes(c + 1) ? ' div' : '') + (c + 1 === midCol(l) ? ' mid' : '');
   for (let r = r0; r <= r1; r++) {
     if (live) g.append(el('div', { className: 'rowtool' }, btn('◀', () => shiftRow(r, -1)), btn('▶', () => shiftRow(r, 1))));
     for (let c = c0; c <= c1; c++) {
@@ -253,7 +256,7 @@ function daeGrid(l, live, view) {
     }
   }
   if (live) g.append(el('div', { className: 'rowtool' }));
-  for (let c = c0; c <= c1; c++) g.append(el('div', { className: 'colno' + edge(c), textContent: c + 1 }));
+  for (let c = c0; c <= c1; c++) g.append(el('div', { className: 'colno' + edge(c), textContent: fromMid(l, c) }));
   return g;
 }
 
@@ -383,10 +386,11 @@ function visibleRange() {
   const rows = seen.map(s => s[0]), cols = seen.map(s => s[1]);
   return { r0: Math.min(...rows), r1: Math.max(...rows), c0: Math.min(...cols), c1: Math.max(...cols) };
 }
+const sideText = (l, v) => `왼쪽 ${Math.max(0, midCol(l) - v.c0)}줄 · 오른쪽 ${Math.max(0, v.c1 + 1 - midCol(l))}줄`;
 function printable(view) {
   const l = cur();
   const box = el('div', {}, el('h1', { textContent: `${layoutTitle(l)}` }),
-    el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}` + (view ? ` · ${view.c0 + 1}~${view.c1 + 1}번 칸` : ''), style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
+    el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}` + (view ? ` · 가운데에서 ${sideText(l, view)}` : ''), style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
   if (tab === 'dan') box.append(danSheet(l, false));
   else box.append(daeGrid(l, false, view), zoneLegend(l));
   return box;
@@ -410,7 +414,7 @@ async function savePng(part) {
     if (phone) toast('이미지를 만드는 중…');
     const view = part ? visibleRange() : null;
     if (part && !view) return toast('배치도가 화면에 보이게 한 뒤 눌러 주세요');
-    const name = fileBase() + (view ? `_${view.c0 + 1}-${view.c1 + 1}번` : '') + '.png';
+    const name = fileBase() + (view ? `_${sideText(cur(), view)}` : '') + '.png';
     const canvas = await capture(view);
     const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
     if (!blob) throw new Error('이미지가 너무 큽니다');
