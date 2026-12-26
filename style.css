@@ -295,7 +295,9 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .sheet.mini .audience{flex:none;margin-top:4px;font-size:11px;color:var(--mute)}
 
   /* 찬양대 격자 */
-  .phone>.gridScroll{flex:1 1 0;min-height:0;max-height:none;padding:6px;overscroll-behavior:none;touch-action:pan-x pinch-zoom;display:flex;flex-direction:column}
+  .phone>.gridScroll{flex:1 1 0;min-height:0;max-height:none;padding:6px;overscroll-behavior:none;touch-action:pan-x pan-y;display:flex;flex-direction:column}
+  .gridScroll{touch-action:pan-x pan-y}
+  .phone>.panel.steps{min-height:136px;justify-content:center}
   .phone>.gridScroll>.dae{margin:auto 0;flex:none}
   .phone .rowtool{left:-6px}
   .phone .rowtool button{min-height:0;height:min(34px,calc(var(--cw) * .66 + 6px));width:30px}
@@ -343,6 +345,10 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
 /* 키가 작은 휴대폰 */
 @media screen and (max-width:760px) and (max-height:700px), screen and (pointer:coarse) and (max-height:700px){
   :root{--tab:calc(54px + max(12px,env(safe-area-inset-bottom)))}
+  .phone>.panel.steps{min-height:120px}
+  #selbar{gap:4px;padding:6px}
+  #selbar button{min-height:36px}
+  #selbar .space button{min-height:32px}
   #tabs{padding-bottom:max(12px,env(safe-area-inset-bottom))}
   .phone{gap:5px}
   .meta>input,.datechip{min-height:38px;height:38px}

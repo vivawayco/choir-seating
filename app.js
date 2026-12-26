@@ -40,7 +40,7 @@ function setShown(total) {
   if (Math.floor(total / 2) >= maxSide(cur())) total = 0;
   if (total === wanted()) return render();
   state.show = total; delete state.side;
-  $('.gridScroll')?.remove(); gridPos = null;            // 보이는 위치를 새로 잡는다
+  $('.gridScroll')?.remove(); gridPos = null; gridZoom = 1;            // 보이는 위치를 새로 잡는다
   save(); render();
 }
 function showPicker(l) {
@@ -70,9 +70,43 @@ function fitBoard() {
     const tool = dae.querySelector('.rowtool')?.offsetWidth || 0;
     sizes.push(Math.min(phone ? 64 : 90, (grid.clientWidth - (phone ? 13 : 22) - tool) / (v.c1 - v.c0 + 1)));
   }
-  if (sizes.length) dae.style.setProperty('--cw', Math.floor(Math.max(side && v ? 15 : 20, Math.min(...sizes))) + 'px');
-  grid.style.touchAction = phone && grid.scrollHeight > grid.clientHeight + 1 ? 'pan-x pan-y pinch-zoom' : '';   // 줄이 아주 많을 때만
+  const base = sizes.length ? Math.floor(Math.max(side && v ? 15 : 20, Math.min(...sizes))) : phone ? 40 : 54;
+  if (sizes.length || gridZoom !== 1) dae.style.setProperty('--cw', Math.max(8, Math.min(180, base * gridZoom)).toFixed(1) + 'px');
 }
+
+/* 격자만 확대·축소: PC는 Ctrl+휠, 휴대폰은 두 손가락. 손가락(마우스) 위치를 기준으로 커진다 */
+let gridZoom = 1, pinch = null, pinchEnded = 0;
+function zoomGrid(zoom, x, y) {
+  const grid = $('.gridScroll');
+  if (!grid) return;
+  const box = grid.getBoundingClientRect(), dx = x - box.left, dy = y - box.top;
+  const rx = (grid.scrollLeft + dx) / grid.scrollWidth, ry = (grid.scrollTop + dy) / grid.scrollHeight;
+  gridZoom = grid.closest('.phone') ? Math.max(1, Math.min(6, zoom)) : Math.max(.4, Math.min(3, zoom));
+  fitBoard();
+  grid.scrollLeft = rx * grid.scrollWidth - dx;
+  grid.scrollTop = ry * grid.scrollHeight - dy;
+}
+const inGrid = e => !!e.target.closest?.('.gridScroll');
+const spread = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+document.addEventListener('wheel', e => {
+  if (!(e.ctrlKey || e.metaKey) || !inGrid(e)) return;
+  e.preventDefault();
+  zoomGrid(gridZoom * Math.exp(-e.deltaY * .002), e.clientX, e.clientY);
+}, { passive: false });
+document.addEventListener('touchstart', e => {
+  if (e.touches.length !== 2 || !inGrid(e)) return;
+  endDrag(false);
+  pinch = { from: spread(e.touches), zoom: gridZoom };
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (!pinch || e.touches.length !== 2) return;
+  e.preventDefault();
+  const [a, b] = e.touches;
+  zoomGrid(pinch.zoom * spread(e.touches) / pinch.from, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+}, { passive: false });
+for (const type of ['touchend', 'touchcancel']) document.addEventListener(type, e => { if (pinch && e.touches.length < 2) { pinch = null; pinchEnded = Date.now(); } });
+document.addEventListener('click', e => { if (Date.now() - pinchEnded < 350 && inGrid(e)) { e.stopPropagation(); e.preventDefault(); } }, true);   // 확대하던 손가락이 선택으로 먹지 않게
+document.addEventListener('gesturestart', e => { if (inGrid(e)) e.preventDefault(); });   // 아이폰: 화면 전체가 커지지 않게
 let wasTouch = isTouchLayout();
 addEventListener('resize', () => {
   if (isTouchLayout() === wasTouch) return isBoard() && fitBoard();
@@ -132,11 +166,12 @@ function renderSelbar() {
     ...(sel.ref ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
       btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
     btn('취소', () => { sel = null; render(); }));
-  // 휴대폰: 조절판 대신 막대가 뜨므로, 무대가 막대에 가리지 않게 그만큼 자리를 비운다
-  const phone = $('.phone');
-  if (phone) {
-    phone.querySelector('.panel').hidden = true;
-    phone.style.paddingBottom = Math.max(0, bar.offsetHeight + 8 - parseFloat(getComputedStyle($('#view')).paddingBottom)) + 'px';
+  // 휴대폰: 조절판 자리를 그대로 둔 채 그 위를 덮는다 (배치도가 움직이거나 커지지 않게)
+  const panel = $('.phone > .panel');
+  bar.style.minHeight = '';
+  if (panel) {
+    panel.style.visibility = 'hidden';
+    bar.style.minHeight = panel.offsetHeight + 4 + 'px';
   }
 }
 
@@ -209,7 +244,7 @@ function stepPanel() {
   minus.setAttribute('aria-label', '자리 줄이기'); plus.setAttribute('aria-label', '자리 늘리기');
   const left = iconBtn('left', '왼쪽으로 옮기기', () => nudge(-1)), right = iconBtn('right', '오른쪽으로 옮기기', () => nudge(1));
   for (const b of [minus, plus, left, right]) b.disabled = !st.on;
-  return el('section', { className: 'panel' },
+  return el('section', { className: 'panel steps' },
     el('div', { className: 'seg' }, tabs),
     el('div', { className: 'controls' },
       el('div', { className: 'stepper' }, minus, el('output', { textContent: st.on ? `${people(st)}명` : '–' }), plus),
@@ -416,7 +451,7 @@ function draftOf(type) {
   return used && (!saved || stable(saved.layout) !== stable(l)) ? l : null;
 }
 function openEditor(type) {
-  tab = type; editing[type] = true; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null;
+  tab = type; editing[type] = true; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; gridZoom = 1;
   closeDlg(); render(); pageScroller().scrollTop = 0;
 }
 function openLayout(type, layout, text) {
