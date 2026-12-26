@@ -161,7 +161,8 @@ function renderSelbar() {
       el('div', {}, one('−', left, -1), el('span', { textContent: '왼쪽 간격' }), one('＋', left, 1)),
       el('div', {}, one('−', right, -1), el('span', { textContent: '오른쪽 간격' }), one('＋', right, 1)));
   };
-  bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }), sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
+  bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }),
+    tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
     ...(sel.ref && tab === 'dan' ? [space()] : []),
     ...(sel.ref ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
       btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
@@ -522,7 +523,7 @@ function peopleView() {
     list.replaceChildren(...hits.map(p => el('button', { type: 'button', className: 'card pcard' + (p.active ? '' : ' inactive'), style: `--c:${GENDER_COLOR[p.gender]}`, onclick: () => editPerson(p) },
       p.photo ? el('img', { className: 'ph', src: p.photo, alt: '' }) : el('span', { className: 'ph', textContent: '사진 없음' }),
       el('b', { textContent: p.name }),
-      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
+      el('span', { className: 'muted', textContent: [p.age && `${p.age}세`, p.height && `${p.height}cm`, ...(p.groups || []), GENDER_NAME[p.gender], { dan: '찬양단', dae: '찬양대', both: '둘 다' }[p.team], p.team !== 'dan' && DAE_PARTS[p.daePart], p.team !== 'dae' && p.danPart].filter(Boolean).join(' · ') }))));
   };
   q.oninput = () => { filters.q = q.value.trim(); draw(); };
   const filter = (key, options) => { const s = select(options, filters[key]); s.onchange = () => { filters[key] = s.value; draw(); }; return s; };
@@ -558,6 +559,7 @@ function editPerson(p) {
   team.onchange = danPart.onchange = sync; sync();
   const memo = el('textarea', { value: d.memo, rows: 2 });
   const age = el('input', { type: 'number', min: 1, max: 120, value: d.age || '' });
+  const height = el('input', { type: 'number', inputMode: 'numeric', min: 50, max: 250, value: d.height || '', placeholder: 'cm' });
   const groupBoxes = Object.entries(GROUPS).map(([value, text]) => [el('input', { type: 'checkbox', value, checked: !!d.groups?.includes(value) }), text]);
   const groups = el('div', { style: 'display:flex;flex-wrap:wrap;gap:10px;flex:1' }, groupBoxes.map(([box, text]) => el('label', {}, box, ' ' + text)));
   const active = el('input', { type: 'checkbox', checked: d.active });
@@ -589,7 +591,7 @@ function editPerson(p) {
     } catch { note.textContent = '붙여넣기가 허용되지 않았습니다. 다시 누르고 "붙여넣기 허용"을 선택해 주세요.'; }
   });
   const form = [el('h2', { textContent: p ? '인원 수정' : '인원 등록' }),
-  field('이름', name), field('나이', age), field('팀', groups), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
+  field('이름', name), field('나이', age), field('키(cm)', height), field('팀', groups), field('성별', gender), field('소속', team), rDae, rDan, rCustom,
   field('증명사진', el('div', { className: 'photoPick' }, preview, file, paste)), note,
   field('메모', memo), field('활동 중', active)];
   // 자르기 화면은 같은 창 안에서 보여 주고 끝나면 입력하던 내용을 그대로 되돌린다
@@ -606,7 +608,7 @@ function editPerson(p) {
         daePart: team.value === 'dan' ? d.daePart : daePart.value,
         danPart: team.value === 'dae' ? d.danPart : danPart.value || custom.value.trim(),
         photo, memo: memo.value.trim(), active: active.checked,
-        age: age.value, groups: groupBoxes.filter(([box]) => box.checked).map(([box]) => box.value)
+        age: age.value, height: height.value, groups: groupBoxes.filter(([box]) => box.checked).map(([box]) => box.value)
       };
       if (p) Object.assign(p, data); else state.people.push({ id: uid(), ...data });
       save(); closeDlg(); render();
