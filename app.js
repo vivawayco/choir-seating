@@ -276,7 +276,7 @@ function daePanel() {
     el('div', { className: 'tools' }, paintButtons(), btn('완료', togglePaint, 'primary')));
   return el('section', { className: 'panel' }, showPicker(cur()), el('div', { className: 'tools three' },
     btn('구역 색칠', togglePaint), btn(insertMode ? '끼워넣기 켜짐' : '끼워넣기', toggleInsert, insertMode ? 'on' : ''),
-    btn('보이는 구역 저장', () => savePng(true))));
+    btn('보이는 구역 저장', () => saveImage(true))));
 }
 
 /* 휴대폰: 자주 안 쓰는 기능은 아래에서 올라오는 창에 */
@@ -285,7 +285,8 @@ function moreSheet() {
   const act = (text, fn) => btn(text, () => { closeDlg(); fn(); }, 'row');
   openDlg(el('h2', { textContent: '더보기' }), findBox(), noteBox(l),
     el('div', { className: 'rows' },
-      act('사진으로 저장 (PNG)', () => savePng()),
+      act('이미지로 저장', () => saveImage()),
+      ...(tab === 'dan' ? [act('보고용 이미지 저장', saveReport)] : []),
       act('PDF로 저장', savePdf),
       act('인쇄', () => window.print()),
       act('저장 목록으로', () => go(tab))),
@@ -306,7 +307,7 @@ function phoneBoard(l) {
     counts(),
     lockedEntry(tab) ? lockNotice(lockedEntry(tab)) : null,
     tab === 'dan' ? danSheet(l, true) : el('div', { className: 'gridScroll' }, daeGrid(l, true, daeView(l))),
-    lockedEntry(tab) ? (tab === 'dae' ? el('section', { className: 'panel' }, showPicker(l), btn('보이는 구역 저장', () => savePng(true))) : null)
+    lockedEntry(tab) ? (tab === 'dae' ? el('section', { className: 'panel' }, showPicker(l), btn('보이는 구역 저장', () => saveImage(true))) : null)
       : tab === 'dan' ? stepPanel() : daePanel())];
 }
 
@@ -319,8 +320,9 @@ function deskBoard(l) {
     el('div', { className: 'history' }, historyButtons()),
     btn('저장', saveNow, 'primary'));
   const tools = el('div', { className: 'boardTools' }, counts(), el('span', { className: 'grow' }),
-    el('div', { className: 'group3' }, btn('인쇄', () => window.print()), btn('PNG', () => savePng()),
-      tab === 'dae' ? btn('보이는 구역 PNG', () => savePng(true)) : null, btn('PDF', savePdf)));
+    el('div', { className: 'group3' }, btn('인쇄', () => window.print()), btn('이미지', () => saveImage()),
+      tab === 'dan' ? btn('보고용 이미지', saveReport) : null,
+      tab === 'dae' ? btn('보이는 구역 이미지', () => saveImage(true)) : null, btn('PDF', savePdf)));
   const main = el('div', { className: 'boardCol' }, head, tools, lockedEntry(tab) ? lockNotice(lockedEntry(tab)) : null);
   if (tab === 'dan') main.append(danSheet(l, true), stepSettings());
   else main.append(
@@ -698,7 +700,7 @@ function editPerson(p) {
     try {
       const result = await cropPhoto(image);
       if (result) { photo = result; preview.src = result; preview.hidden = false; }
-    } catch { alert('이 사진은 읽을 수 없습니다. JPG나 PNG로 바꿔 주세요.'); }
+    } catch { alert('이 사진은 읽을 수 없습니다. 다른 사진 파일로 바꿔 주세요.'); }
     openDlg(...form);
   };
   file.onchange = async () => {

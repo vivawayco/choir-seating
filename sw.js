@@ -1,7 +1,7 @@
 // 인터넷이 되면 최신 버전을 받고, 안 되면 저장해 둔 것을 보여준다
-const CACHE = 'choir-seating-v35';
-const FILES = ['./', 'index.html', 'style.css', 'core.js', 'board.js', 'app.js', 'sync.js', 'excel.js', 'dan-template.xlsx', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
-const LIBS = ['https://cdn.jsdelivr.net/', 'https://cdn.sheetjs.com/'];
+const CACHE = 'choir-seating-v36';
+const FILES = ['./', 'index.html', 'style.css', 'core.js', 'board.js', 'app.js', 'sync.js', 'excel.js', 'report.js', 'dan-template.xlsx', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const LIBS = ['https://cdn.jsdelivr.net/', 'https://cdn.sheetjs.com/', 'https://storage.googleapis.com/mediapipe-models/'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))));
 self.addEventListener('fetch', e => {

@@ -428,24 +428,27 @@ async function capture(view) {
   } finally { box.remove(); }
 }
 const fileBase = () => `${cur().date}_${cur().name}_${tab === 'dan' ? '찬양단' : '찬양대'}`.replace(/[\\/:*?"<>|]/g, '-');
-async function savePng(part) {
+/* 휴대폰은 갤러리에 넣을 수 있는 창, 컴퓨터는 다운로드 */
+async function deliver(canvas, name) {
+  const blob = await new Promise(ok => canvas.toBlob(ok, 'image/jpeg', .92));
+  if (!blob) throw new Error('이미지가 너무 큽니다');
+  if (matchMedia('(pointer: coarse)').matches) photoDialog(blob, name, canvas.toDataURL('image/jpeg', .92)); else download(blob, name);
+}
+async function saveImage(part) {
   const phone = matchMedia('(pointer: coarse)').matches;
   try {
     if (phone) toast('이미지를 만드는 중…');
     const view = part ? visibleRange() : null;
     if (part && !view) return toast('배치도가 화면에 보이게 한 뒤 눌러 주세요');
-    const name = fileBase() + (view ? `_${sideText(cur(), view)}` : '') + '.png';
-    const canvas = await capture(view);
-    const blob = await new Promise(ok => canvas.toBlob(ok, 'image/png'));
-    if (!blob) throw new Error('이미지가 너무 큽니다');
-    if (phone) photoDialog(blob, name, canvas.toDataURL('image/png')); else download(blob, name);
+    const name = fileBase() + (view ? `_${sideText(cur(), view)}` : '') + '.jpg';
+    await deliver(await capture(view), name);
   } catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
 }
 
 /* 휴대폰: 웹은 사진 앱에 몰래 넣을 수 없어서, 공유 창의 '이미지 저장'을 거친다.
    공유 창은 버튼을 누른 직후에만 열리므로 이미지를 먼저 만들고 버튼을 보여 준다. */
 function photoDialog(blob, name, src) {
-  const file = new File([blob], name, { type: 'image/png' });
+  const file = new File([blob], name, { type: 'image/jpeg' });
   const url = src;                          // data 주소라야 길게 눌러 저장이 잘 된다
   const inApp = /KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(inapp| Line\//i.test(navigator.userAgent);
   const kakao = /KAKAOTALK/i.test(navigator.userAgent);
@@ -454,7 +457,7 @@ function photoDialog(blob, name, src) {
     try { await navigator.share({ files: [file] }); closeDlg(); }
     catch (e) { if (e.name !== 'AbortError') toast('공유 창을 열지 못했습니다. 그림을 길게 눌러 저장해 주세요.'); }
   };
-  openDlg(...[el('h2', { textContent: '사진으로 저장' }),
+  openDlg(...[el('h2', { textContent: '이미지 저장' }),
     el('img', { src: url, alt: '배치도 이미지', className: 'shot' }),
     el('p', { className: 'muted', textContent: canShare
       ? "[사진 앱에 저장]을 누른 뒤 '이미지 저장'이나 갤러리를 고르세요. 그림을 길게 눌러도 저장할 수 있습니다."
