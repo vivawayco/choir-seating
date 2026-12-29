@@ -149,8 +149,8 @@ function timeListView() {
     el('div', { className: 'excelTools' }, btn('글 붙여넣어 만들기', pasteDialog)),
     live.map(t => el('div', { className: 'card listItem' },
       el('button', { type: 'button', className: 'open', onclick: () => { openTableId = t.id; render(); pageScroller().scrollTop = 0; } },
-        el('b', { textContent: dateWords(t) }), el('span', { textContent: `${t.title || '제목 없음'} · ${t.items.filter(x => !x.sep).length}개 순서` }),
-        el('small', { className: 'byline', textContent: byText(t) })),
+        el('b', {}, listTitle(t.date, t.title || '제목 없음')),
+        el('small', { className: 'byline', textContent: `${byText(t)} · ${t.items.filter(x => !x.sep).length}개 순서` })),
       el('div', { className: 'side' },
         btn('복사', () => addTable({ ...structuredClone(t), id: uid(), owner: undefined, by: undefined, title: t.title + ' (복사)' })),
         owns(t) ? btn('삭제', () => {
@@ -159,7 +159,7 @@ function timeListView() {
         }, 'danger') : null))),
     live.length ? null : el('p', { className: 'muted', textContent: syncing ? '불러오는 중…' : '아직 타임테이블이 없습니다. 새로 만들거나 기존 글을 붙여 넣으세요.' }),
     gone.length ? el('details', { className: 'card trash' }, el('summary', { textContent: `휴지통 (${gone.length})` }),
-      gone.map(t => el('div', { className: 'entry' }, el('b', { textContent: `${dateWords(t)} ${t.title || '제목 없음'}` }),
+      gone.map(t => el('div', { className: 'entry' }, el('b', {}, listTitle(t.date, t.title || '제목 없음')),
         btn('복원', () => { delete t.deleted; touch(t); render(); })))) : null)];
 }
 

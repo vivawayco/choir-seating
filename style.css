@@ -149,7 +149,8 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
 .listHead h2{font-size:18px}
 .listItem{display:flex;align-items:center;gap:8px;padding:8px}
 .listItem .open{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:0;background:none;text-align:left;min-height:56px;padding:4px 10px;white-space:normal}
-.listItem .open b{font-size:17px}
+.listItem .open b{font-size:16px;line-height:1.35}
+.when{color:var(--navy);margin-right:4px}
 .listItem .open span{font-size:13px;color:var(--mute)}
 .listItem .side{display:flex;gap:6px}
 .byline{display:block;font-size:12px;font-weight:500;color:var(--mute)}
@@ -469,3 +470,4 @@ button.working::before{content:'';display:inline-block;width:14px;height:14px;bo
 .timeSheet li.sep{justify-content:center;color:var(--mute);font-weight:700;font-size:12px;background:var(--soft);border-bottom:0;padding:6px}
 .timeSheet p{white-space:pre-line;margin:14px 0 0;font-size:13px;line-height:1.6;color:#3b4756}
 .timeExport{width:640px}
+.group .entry:first-child{border-top:0}

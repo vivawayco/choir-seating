@@ -398,7 +398,9 @@ const myProfile = () => user?.user_metadata || meta.profile || {};
 const myLabel = () => [myProfile().name, myProfile().duty].filter(Boolean).join(' ');
 const owns = s => !s.owner || s.owner === myId();           // 예전에 저장해 주인이 없는 배치는 처음 저장한 사람 것이 된다
 const ownerName = s => s.by || '이름 미설정';
-const byText = s => s.owner ? `저장: ${ownerName(s)}${s.owner === myId() ? ' (나)' : ''}` : '저장한 사람 기록 없음';
+const byText = s => s.owner ? `작성자: ${ownerName(s)}${s.owner === myId() ? ' (나)' : ''}` : '작성자 기록 없음';
+/* 목록의 첫 줄: 날짜 바로 옆에 제목. 올해가 아니면 연도도 붙인다 */
+const listTitle = (date, name) => [el('span', { className: 'when', textContent: (date && !date.startsWith(String(thisYear())) ? `${date.slice(0, 4)}년 ` : '') + dayLabel(date) }), ' ', name];
 /* 지금 열어 둔 배치가 다른 사람이 저장한 것이면 그 항목 */
 const lockedEntry = type => { const s = sameEntry(type, state.current[type]); return s && !owns(s) ? s : null; };
 const lockText = s => `${ownerName(s)} 님이 저장한 배치라 보기만 할 수 있습니다`;
@@ -467,12 +469,9 @@ function savedView() {
   const draw = () => {
     const hits = state.saved.filter(s => !savedQuery || [s.layout.date, shortDate(s.layout.date), s.layout.name].some(t => t.includes(savedQuery)))
       .sort((a, b) => b.layout.date.localeCompare(a.layout.date) || a.layout.name.localeCompare(b.layout.name, 'ko') || a.type.localeCompare(b.type));
-    const dates = [...new Set(hits.map(s => s.layout.date))];
-    list.replaceChildren(...dates.map(d => el('section', { className: 'card group' },
-      el('h3', { textContent: `${d} (${'일월화수목금토'[new Date(d + 'T00:00').getDay()]})` }),
-      hits.filter(s => s.layout.date === d).map(entryRow))));
-    if (!dates.length && syncing) list.append(...skeletons());
-    else if (!dates.length) list.append(el('p', { className: 'muted', textContent: state.saved.length ? '검색 결과가 없습니다.' : '저장한 배치가 없습니다. 배치 화면의 [저장]을 눌러 주세요.' }));
+    list.replaceChildren(...(hits.length ? [el('section', { className: 'card group' }, hits.map(entryRow))] : []));
+    if (!hits.length && syncing) list.append(...skeletons());
+    else if (!hits.length) list.append(el('p', { className: 'muted', textContent: state.saved.length ? '검색 결과가 없습니다.' : '저장한 배치가 없습니다. 배치 화면의 [저장]을 눌러 주세요.' }));
   };
   q.oninput = () => { savedQuery = q.value.trim(); draw(); };
   draw();
@@ -482,7 +481,7 @@ function entryRow(s) {
   const use = (layout, text) => { tab = s.type; editing[tab] = true; sel = null; gridPos = null; change(s.type, text, () => state.current[s.type] = layout, true); render(); };
   return el('div', { className: 'entry' },
     el('span', { className: `tag ${s.type}`, textContent: s.type === 'dan' ? '찬양단' : '찬양대' }),
-    el('b', {}, s.layout.name, el('small', { className: 'byline', textContent: byText(s) })),
+    el('b', {}, listTitle(s.layout.date, s.layout.name), el('small', { className: 'byline', textContent: byText(s) })),
     btn('불러오기', () => use(structuredClone(s.layout), `불러오기: ${layoutTitle(s.layout)}`)),
     btn('복사해서 새로 만들기', () => metaDialog('지난 배치를 복사해서 새로 만들기', { date: nextSunday(), name: s.layout.name }, (date, name) => {
       const next = { ...structuredClone(s.layout), date, name };
@@ -548,7 +547,7 @@ function trashBox(type) {
   const box = el('details', { className: 'card trash', open: trashOpen }, el('summary', { textContent: `휴지통 (${items.length})` }),
     items.map(t => el('div', { className: 'entry' },
       el('span', { className: `tag ${t.type}`, textContent: t.type === 'dan' ? '찬양단' : '찬양대' }),
-      el('b', {}, `${dayLabel(t.layout.date)} ${t.layout.name}`, el('small', { className: 'byline', textContent: `${t.draft ? '저장 안 한 작업 · ' : ''}${left(t)}일 안에 완전히 삭제` })),
+      el('b', {}, listTitle(t.layout.date, t.layout.name), el('small', { className: 'byline', textContent: `${t.draft ? '저장 안 한 작업 · ' : ''}${left(t)}일 안에 완전히 삭제` })),
       btn('복원', () => restore(t)),
       btn('완전 삭제', () => {
         if (!confirm(`${layoutTitle(t.layout)}를 완전히 삭제할까요? 되돌릴 수 없습니다.`)) return;
@@ -594,11 +593,11 @@ function listView(type) {
   const draft = syncing ? null : draftOf(type);
   const items = state.saved.filter(s => s.type === type)
     .sort((a, b) => b.layout.date.localeCompare(a.layout.date) || (b.updated || 0) - (a.updated || 0));
-  const card = (title, sub, open, extra, className = '', by = '') => el('div', { className: 'card listItem ' + className },
-    el('button', { type: 'button', className: 'open', onclick: open }, el('b', { textContent: title }), el('span', { textContent: sub }),
-      by ? el('small', { className: 'byline', textContent: by }) : null),
+  const card = (date, name, sub, open, extra, className = '') => el('div', { className: 'card listItem ' + className },
+    el('button', { type: 'button', className: 'open', onclick: open }, el('b', {}, listTitle(date, name)),
+      el('small', { className: 'byline', textContent: sub })),
     extra);
-  const rows = items.map(s => card(dayLabel(s.layout.date), `${s.layout.name} · ${placedCount(type, s.layout)}명`,
+  const rows = items.map(s => card(s.layout.date, s.layout.name, `${byText(s)} · ${placedCount(type, s.layout)}명`,
     () => openLayout(type, structuredClone(s.layout), `불러오기: ${layoutTitle(s.layout)}`),
     el('div', { className: 'side' },
       btn('복사', () => metaDialog('복사해서 새로 만들기', { date: nextSunday(), name: s.layout.name }, (date, name) => {
@@ -608,11 +607,11 @@ function listView(type) {
         if (!openLayout(type, next, `복사: ${layoutTitle(s.layout)} → ${layoutTitle(next)}`)) return;
         store(type, next); save(); render(); toast('복사했습니다. 고친 뒤 [저장]을 누르세요.');
       })),
-      owns(s) ? btn('삭제', () => removeSaved(s), 'danger') : null), '', byText(s)));
+      owns(s) ? btn('삭제', () => removeSaved(s), 'danger') : null)));
   return [el('div', { className: 'listView' },
     el('div', { className: 'listHead' }, el('h2', { textContent: `${TITLES[type]} 저장 목록` }), btn('＋ 새 배치', () => newLayout(type), 'primary')),
     type === 'dan' ? excelTools() : null,
-    draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type),
+    draft ? card(draft.date, draft.name, `저장 안 한 작업 · ${placedCount(type, draft)}명 · 눌러서 이어서 하기`, () => openEditor(type),
       el('div', { className: 'side' }, btn('삭제', () => removeDraft(type), 'danger')), 'draft') : null,
     rows,
     !items.length && syncing ? skeletons() : null,
