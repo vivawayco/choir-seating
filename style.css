@@ -405,3 +405,9 @@ dialog[open]::backdrop{animation:fadeIn .28s ease}
 .claps .pill{bottom:0;top:0;height:100%}
 .sheet.mini .claps{height:40px;min-height:0;margin-top:4px}
 .sheet.mini .claps .pill{height:100%;max-height:none}
+
+/* 휴지통 */
+.trash{margin-top:14px}
+.trash summary{font-weight:700;color:var(--mute);cursor:pointer}
+.trash .entry{flex-wrap:wrap}
+.trash .entry b{flex:1;min-width:160px}

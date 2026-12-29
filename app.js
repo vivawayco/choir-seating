@@ -458,6 +458,7 @@ function saveNow() {
   save(); render(); toast(myId() && !myLabel() ? '저장했습니다. [설정]에서 이름·사명을 적어 주세요' : `저장했습니다: ${layoutTitle(l)}`);
 }
 function savedView() {
+  purgeTrash();
   const q = el('input', { type: 'search', placeholder: '날짜(12/27, 2026-12) 또는 모임명 검색', value: savedQuery, style: 'width:min(320px,100%)' });
   const list = el('div');
   const draw = () => {
@@ -471,7 +472,7 @@ function savedView() {
   };
   q.oninput = () => { savedQuery = q.value.trim(); draw(); };
   draw();
-  return [el('div', { className: 'toolbar' }, q), list];
+  return [el('div', { className: 'toolbar' }, q), list, trashBox()].filter(Boolean);
 }
 function entryRow(s) {
   const use = (layout, text) => { tab = s.type; editing[tab] = true; sel = null; gridPos = null; change(s.type, text, () => state.current[s.type] = layout, true); render(); };
@@ -487,10 +488,70 @@ function entryRow(s) {
       use(next, `복사: ${layoutTitle(s.layout)} → ${layoutTitle(next)}`);
       save(); toast('복사했습니다. 고친 뒤 [저장]을 누르세요.');
     }), 'primary'),
-    owns(s) ? btn('삭제', () => {
-      if (!confirm(`${s.layout.date} ${s.layout.name} 배치를 삭제할까요?`)) return;
-      state.saved = state.saved.filter(x => x !== s); save(); render();
-    }, 'danger') : null);
+    owns(s) ? btn('삭제', () => removeSaved(s), 'danger') : null);
+}
+
+/* ── 휴지통: 지운 배치는 3일 동안 두었다가 없앤다 ── */
+const TRASH_MS = 3 * 24 * 60 * 60 * 1000;
+let trashOpen = false;
+function purgeTrash() {
+  const keep = (state.trash || []).filter(t => Date.now() - t.deleted < TRASH_MS);
+  if (keep.length !== (state.trash || []).length) { state.trash = keep; save(); }
+}
+function toTrash(type, layout, from, draft = false) {
+  const who = from?.owner ? { owner: from.owner, by: from.by } : myId() ? { owner: myId(), by: myLabel() } : {};
+  state.trash = [...(state.trash || []), { id: uid(), type, layout: structuredClone(layout), deleted: Date.now(), draft, ...who }];
+}
+/* 작업 중이던 배치를 비운다. 실행 취소로 되살아나지 않게 기록도 비운다 */
+function clearCurrent(type) {
+  state.current[type] = type === 'dan' ? emptyDan() : emptyDae();
+  past.length = future.length = 0; sel = null; gridPos = null;
+}
+function removeSaved(s) {
+  if (!confirm(`${s.layout.date} ${s.layout.name} 배치를 삭제할까요?\n휴지통에 3일 동안 보관됩니다.`)) return;
+  const now = state.current[s.type];
+  // 지운 배치를 작업 중이었다면 '저장 안 한 작업'으로 다시 뜨지 않게 함께 치운다
+  if (now.date === s.layout.date && now.name === s.layout.name) {
+    if (placedCount(s.type, now) && stable(now) !== stable(s.layout)) toTrash(s.type, now, s, true);
+    clearCurrent(s.type);
+  }
+  toTrash(s.type, s.layout, s);
+  state.saved = state.saved.filter(x => x !== s);
+  log(s.type, `삭제: ${layoutTitle(s.layout)}`);
+  save(); render(); toast('휴지통으로 옮겼습니다');
+}
+function removeDraft(type) {
+  const l = state.current[type];
+  if (!confirm(`저장 안 한 작업(${layoutTitle(l)})을 삭제할까요?\n휴지통에 3일 동안 보관됩니다.`)) return;
+  toTrash(type, l, null, true);
+  clearCurrent(type);
+  save(); render(); toast('휴지통으로 옮겼습니다');
+}
+function restore(t) {
+  const layout = structuredClone(t.layout);
+  const base = layout.name;
+  for (let n = 1; sameEntry(t.type, layout); n++) layout.name = `${base} (복원${n > 1 ? ' ' + n : ''})`;
+  const who = t.owner ? { owner: t.owner, by: t.by } : {};
+  state.saved.push({ id: uid(), type: t.type, layout, updated: Date.now(), ...who });
+  state.trash = state.trash.filter(x => x !== t);
+  log(t.type, `복원: ${layoutTitle(layout)}`);
+  save(); render(); toast(`복원했습니다: ${layoutTitle(layout)}`);
+}
+function trashBox(type) {
+  const items = (state.trash || []).filter(t => owns(t) && (!type || t.type === type)).sort((a, b) => b.deleted - a.deleted);
+  if (!items.length) return null;
+  const left = t => Math.max(1, Math.ceil((t.deleted + TRASH_MS - Date.now()) / 86400000));
+  const box = el('details', { className: 'card trash', open: trashOpen }, el('summary', { textContent: `휴지통 (${items.length})` }),
+    items.map(t => el('div', { className: 'entry' },
+      el('span', { className: `tag ${t.type}`, textContent: t.type === 'dan' ? '찬양단' : '찬양대' }),
+      el('b', {}, `${dayLabel(t.layout.date)} ${t.layout.name}`, el('small', { className: 'byline', textContent: `${t.draft ? '저장 안 한 작업 · ' : ''}${left(t)}일 안에 완전히 삭제` })),
+      btn('복원', () => restore(t)),
+      btn('완전 삭제', () => {
+        if (!confirm(`${layoutTitle(t.layout)}를 완전히 삭제할까요? 되돌릴 수 없습니다.`)) return;
+        state.trash = state.trash.filter(x => x !== t); save(); render();
+      }, 'danger'))));
+  box.ontoggle = () => trashOpen = box.open;
+  return box;
 }
 
 /* ── 찬양단·찬양대 탭의 첫 화면: 저장 목록 ── */
@@ -525,6 +586,7 @@ function newLayout(type) {
   });
 }
 function listView(type) {
+  purgeTrash();
   const draft = draftOf(type);
   const items = state.saved.filter(s => s.type === type)
     .sort((a, b) => b.layout.date.localeCompare(a.layout.date) || (b.updated || 0) - (a.updated || 0));
@@ -542,16 +604,15 @@ function listView(type) {
         if (!openLayout(type, next, `복사: ${layoutTitle(s.layout)} → ${layoutTitle(next)}`)) return;
         store(type, next); save(); render(); toast('복사했습니다. 고친 뒤 [저장]을 누르세요.');
       })),
-      owns(s) ? btn('삭제', () => {
-        if (!confirm(`${s.layout.date} ${s.layout.name} 배치를 삭제할까요?`)) return;
-        state.saved = state.saved.filter(x => x !== s); save(); render();
-      }, 'danger') : null), '', byText(s)));
+      owns(s) ? btn('삭제', () => removeSaved(s), 'danger') : null), '', byText(s)));
   return [el('div', { className: 'listView' },
     el('div', { className: 'listHead' }, el('h2', { textContent: `${TITLES[type]} 저장 목록` }), btn('＋ 새 배치', () => newLayout(type), 'primary')),
     type === 'dan' ? excelTools() : null,
-    draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type), null, 'draft') : null,
+    draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type),
+      el('div', { className: 'side' }, btn('삭제', () => removeDraft(type), 'danger')), 'draft') : null,
     rows,
-    items.length ? null : el('p', { className: 'muted', textContent: '저장한 배치가 없습니다. [＋ 새 배치]로 만들고 [저장]을 누르면 여기에 쌓입니다.' }))];
+    items.length ? null : el('p', { className: 'muted', textContent: '저장한 배치가 없습니다. [＋ 새 배치]로 만들고 [저장]을 누르면 여기에 쌓입니다.' }),
+    trashBox(type))];
 }
 
 /* ── 인원 관리 ── */
@@ -795,6 +856,7 @@ async function importBackup(file) {
     if (!confirm('지금 데이터를 모두 지우고 백업 파일 내용으로 바꿀까요?')) return;
     const others = state.saved.filter(s => !owns(s));
     data.saved = [...others, ...data.saved.filter(s => !others.some(o => o.id === s.id || (o.type === s.type && o.layout.date === s.layout.date && o.layout.name === s.layout.name)))];
+    data.trash = [...(state.trash || []).filter(t => !owns(t)), ...(Array.isArray(data.trash) ? data.trash : []).filter(t => owns(t) && validLayout(t.type, t.layout))];
     state = data; past.length = future.length = 0; sel = null;
     await save(); render(); toast('복원했습니다');
   } catch (e) { alert('복원하지 못했습니다: ' + e.message); }
