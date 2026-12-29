@@ -162,6 +162,7 @@ async function dbGet(key) {
   return new Promise((ok, no) => { req.onsuccess = () => ok(req.result); req.onerror = () => no(req.error); });
 }
 async function save() {
+  state.log = [];                  // 예전에 쌓인 내역도 비운다
   try {
     const tx = (await dbReady).transaction('kv', 'readwrite');
     tx.objectStore('kv').put(state, 'v2');
@@ -185,10 +186,7 @@ async function load() {
 
 const person = id => state.people.find(p => p.id === id);
 const inTeam = (p, tab) => p.team === tab || p.team === 'both' || p.team === 'help';   // 협조인원은 두 배치 모두에 세울 수 있다
-function log(tab, text) {
-  state.log.unshift({ t: Date.now(), tab, text });
-  state.log.length = Math.min(state.log.length, 300);
-}
+function log() { }                 // 변경 내역은 남기지 않는다
 
 /* ── 실행 취소 ── */
 const past = [], future = [];

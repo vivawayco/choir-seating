@@ -118,14 +118,12 @@ function render() {
   const grid = $('.gridScroll');
   if (grid) gridPos = [grid.scrollLeft, grid.scrollTop];
   const y = pageScroller().scrollTop;
-  const logOpen = $('#logbox')?.open;
   const poolTop = $('.pool .items')?.scrollTop;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   view.className = isBoard() ? 'board' : 'plain';
   $('#title').textContent = isTouchLayout() ? TITLES[tab] : '배치도 관리';
   $('#barActions').replaceChildren();
   view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : tab === 'settings' ? settingsView() : editing[tab] ? boardView() : listView(tab)));
-  if (logOpen) $('#logbox').open = true;
   if (poolTop) $('.pool .items').scrollTop = poolTop;
   renderSelbar();
   fitBoard();
@@ -291,7 +289,6 @@ function moreSheet() {
       act('인쇄', () => window.print()),
       act('저장 목록으로', () => go(tab))),
     ...(tab === 'dae' && !lockedEntry(tab) ? [gridSettings(l)] : []),
-    logBox(),
     el('div', { className: 'actions' }, btn('닫기', closeDlg)));
 }
 
@@ -329,7 +326,7 @@ function deskBoard(l) {
     el('div', { className: 'paintbar' }, btn('구역 색칠', togglePaint, paint ? 'on' : ''), btn('끼워넣기', toggleInsert, insertMode ? 'on' : ''),
       paint ? paintButtons() : null, el('span', { className: 'grow' }), showPicker(l), gridSettings(l)),
     el('div', { className: 'gridScroll' }, daeGrid(l, true, daeView(l))), zoneLegend(l));
-  main.append(noteBox(l), logBox());
+  main.append(noteBox(l));
   return [el('div', { className: 'work' }, poolPanel(), main)];
 }
 
@@ -369,13 +366,6 @@ function counts() {
     : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, `${n} ${placed.filter(p => p.gender === k).length}명`));
   const mic = tab === 'dan' ? placed.filter(p => cur().mic?.includes(p.id)).length : 0;
   return el('div', { className: 'counts' }, items, el('span', { className: 'auto', textContent: '자동 저장' }), mic ? el('span', {}, el('i', { style: 'background:var(--mic)' }), `마이크 ${mic}명`) : null, el('b', { textContent: `배치 ${placed.length}명` }));
-}
-
-function logBox() {
-  const rows = state.log.filter(x => x.tab === tab).slice(0, 100);
-  return el('details', { className: 'card', id: 'logbox' }, el('summary', { textContent: `변경 내역 (${rows.length})` }),
-    el('ul', { className: 'log' }, rows.map(x => el('li', {},
-      el('time', { textContent: new Date(x.t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }), String(x.text)))));
 }
 
 function findName(q) {
