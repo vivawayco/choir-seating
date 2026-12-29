@@ -74,7 +74,7 @@ async function push() {
 
 async function pull() {
   if (!user) return;
-  if ($('#dlg').open || drag || tab === 'settings') return;                       // 입력 중에는 바꾸지 않고 다음 기회에
+  if ($('#dlg').open || drag || tab === 'settings' || (tab === 'time' && document.activeElement?.matches('input, textarea'))) return;                       // 입력 중에는 바꾸지 않고 다음 기회에
   const head = check(await sb.from('choir_doc').select('version').eq('id', 1).maybeSingle());
   if (!head) {
     meta.version = 0; meta.photos = {};

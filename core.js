@@ -228,7 +228,7 @@ function validLayout(type, l) {
     typeof l.cells === 'object' && typeof l.zones === 'object' && Array.isArray(l.dividers);
 }
 function validState(d) {
-  return !!d && d.v === 2 && Array.isArray(d.people) && Array.isArray(d.saved) && Array.isArray(d.log) &&
+  return !!d && d.v === 2 && Array.isArray(d.people) && Array.isArray(d.saved) && Array.isArray(d.log) && (!d.tables || (Array.isArray(d.tables) && d.tables.every(t => typeof t.id === 'string' && typeof t.date === 'string' && Array.isArray(t.items)))) &&
     d.people.every(p => typeof p.id === 'string' && typeof p.name === 'string' && ['M', 'F', 'U'].includes(p.gender) && ['dan', 'dae', 'both', 'help'].includes(p.team) && (!p.photo || String(p.photo).startsWith('data:image/'))) &&
     validLayout('dan', d.current?.dan) && validLayout('dae', d.current?.dae) &&
     d.saved.every(s => typeof s.id === 'string' && ['dan', 'dae'].includes(s.type) && validLayout(s.type, s.layout));

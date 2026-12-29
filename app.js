@@ -7,7 +7,7 @@ const editing = { dan: false, dae: false };   // false면 저장 목록, true면
 const isBoard = () => (tab === 'dan' || tab === 'dae') && editing[tab];
 let stepSel = 0;                       // 휴대폰 조절판이 다루는 단
 const isTouchLayout = () => matchMedia('(max-width:760px), (pointer:coarse)').matches;
-const TITLES = { dan: '찬양단', dae: '찬양대', people: '인원 관리', saved: '저장된 배치', settings: '설정' };
+const TITLES = { dan: '찬양단', dae: '찬양대', time: '타임테이블', people: '인원 관리', saved: '저장된 배치', settings: '설정' };
 const ICONS = {
   undo: '<path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6"/>',
   redo: '<path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0-6 6"/>',
@@ -123,7 +123,7 @@ function render() {
   view.className = isBoard() ? 'board' : 'plain';
   $('#title').textContent = isTouchLayout() ? TITLES[tab] : '배치도 관리';
   $('#barActions').replaceChildren();
-  view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : tab === 'settings' ? settingsView() : editing[tab] ? boardView() : listView(tab)));
+  view.replaceChildren(...(tab === 'people' ? peopleView() : tab === 'saved' ? savedView() : tab === 'time' ? timeView() : tab === 'settings' ? settingsView() : editing[tab] ? boardView() : listView(tab)));
   if (poolTop) $('.pool .items').scrollTop = poolTop;
   renderSelbar();
   fitBoard();
@@ -862,6 +862,7 @@ async function importBackup(file) {
     const others = state.saved.filter(s => !owns(s));
     data.saved = [...others, ...data.saved.filter(s => !others.some(o => o.id === s.id || (o.type === s.type && o.layout.date === s.layout.date && o.layout.name === s.layout.name)))];
     data.trash = [...(state.trash || []).filter(t => !owns(t)), ...(Array.isArray(data.trash) ? data.trash : []).filter(t => owns(t) && validLayout(t.type, t.layout))];
+    data.tables = [...(state.tables || []).filter(t => !owns(t)), ...(Array.isArray(data.tables) ? data.tables : []).filter(t => owns(t) && Array.isArray(t.items))];
     state = data; past.length = future.length = 0; sel = null;
     await save(); render(); toast('복원했습니다');
   } catch (e) { alert('복원하지 못했습니다: ' + e.message); }
@@ -904,7 +905,7 @@ function settingsView() {
 }
 
 /* ── 시작 ── */
-function go(name) { if (name in editing) editing[name] = false; tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); pageScroller().scrollTop = 0; }
+function go(name) { if (name in editing) editing[name] = false; if (name === 'time') openTableId = null; tab = name; sel = null; paint = null; paintAnchor = null; search = ''; gridPos = null; closeDlg(); render(); pageScroller().scrollTop = 0; }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 dlg.addEventListener('click', e => { if (e.target === dlg) closeDlg(); });
 document.addEventListener('keydown', e => {

@@ -267,7 +267,7 @@ body.locked #login{display:flex;min-height:100vh;align-items:center;justify-cont
   .showset small{font-size:11px}
 
   /* 아래: 탭 막대 */
-  #tabs{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:max(18px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;z-index:25;touch-action:none}
+  #tabs{position:fixed;left:0;right:0;bottom:0;height:var(--tab);padding-bottom:max(18px,env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);gap:0;z-index:25;touch-action:none}
   #tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;padding:0;font-size:11px;color:#8b95a1;min-height:0}
   #tabs button.on{color:var(--navy);font-weight:700}
   #tabs svg{display:block;width:22px;height:22px}
@@ -427,3 +427,40 @@ button.working::before{content:'';display:inline-block;width:14px;height:14px;bo
 .skeleton i{height:14px;border-radius:7px;width:38%;background:linear-gradient(90deg,#e8edf2 25%,#f6f8fa 50%,#e8edf2 75%);background-size:300% 100%;animation:shine 1.3s linear infinite}
 .skeleton i+i{width:62%;height:11px}
 @keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+
+/* 타임테이블 */
+.timeCols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
+@media(max-width:860px){.timeCols{grid-template-columns:minmax(0,1fr)}}
+.timeCols .card{margin-bottom:10px}
+.timeEdit .boardHead{gap:8px}
+.timeRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
+.timeRow time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--navy);min-width:104px}
+.timeRow .what{flex:1 1 50%;min-width:140px}
+.timeRow.key{border-color:var(--navy);border-width:2px;background:#eef4fb}
+.timeRow.sep{background:var(--soft);color:var(--mute);font-weight:700}
+.timeRow .dur{display:flex;align-items:center;gap:4px}
+.timeRow .dur input{width:62px;text-align:center}
+.timeRow button{min-width:34px;padding-left:8px;padding-right:8px}
+.timeRow .pinBtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.timeTools{display:flex;gap:4px;margin-left:auto}
+.timeRow .warn{flex-basis:100%;font-style:normal;font-size:12px;font-weight:600;color:var(--mute)}
+.timeRow .warn:empty{display:none}
+.timeRow .warn.over{color:#c0392b}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.quick{display:flex;gap:6px}
+.quick input{flex:1;min-width:0}
+.previewHead{font-size:13px;color:var(--mute);margin:0 0 6px}
+.timeSheet h3{font-size:19px;color:var(--navy);text-align:center;margin:0 0 12px}
+.timeSheet dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px;font-size:13px}
+.timeSheet dt{color:var(--mute);font-weight:700}
+.timeSheet dd{margin:0}
+.timeSheet ol{list-style:none;margin:0;padding:0}
+.timeSheet li{display:flex;align-items:center;gap:12px;padding:9px 8px;border-bottom:1px solid var(--line);font-size:14px}
+.timeSheet li time{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap;font-weight:600}
+.timeSheet li b{flex:1;min-width:0}
+.timeSheet li small{color:var(--mute);white-space:nowrap}
+.timeSheet li.key{background:var(--navy);color:#fff;border-radius:8px;border-bottom:0;margin:3px 0}
+.timeSheet li.key time,.timeSheet li.key small{color:#cfe0f2}
+.timeSheet li.sep{justify-content:center;color:var(--mute);font-weight:700;font-size:12px;background:var(--soft);border-bottom:0;padding:6px}
+.timeSheet p{white-space:pre-line;margin:14px 0 0;font-size:13px;line-height:1.6;color:#3b4756}
+.timeExport{width:640px}
