@@ -205,6 +205,7 @@ function change(tab, text, fn, loading = false) {
   future.length = 0;
   log(tab, text);
   if (!loading) autoSave(tab);
+  sel = null;                                              // 무언가 고치면 골랐던 것은 풀린다
   save(); render();
 }
 function timeTravel(from, to, label) {

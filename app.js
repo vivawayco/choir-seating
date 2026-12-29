@@ -162,7 +162,7 @@ function renderSelbar() {
       el('div', {}, one('−', right, -1), el('span', { textContent: '오른쪽 간격' }), one('＋', right, 1)));
   };
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }),
-    tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', lockedEntry(tab) ? '' : sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
+    tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', lockedEntry(tab) ? '' : sel.done ? ' 간격 조절 중' : sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
     ...(sel.ref && tab === 'dan' && !isClap(sel.ref) && !lockedEntry(tab) ? [space(),
       btn(cur().mic?.includes(id) ? '마이크 빼기' : '마이크 표시', () => toggleMic(id)),
       btn(slotOf(sel.ref).k === 'leader' ? '리더 빼기' : '리더 표시', () => toggleLead(sel.ref))] : []),

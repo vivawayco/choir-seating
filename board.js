@@ -78,6 +78,7 @@ function removeFrom(ref) {
 /* 자리를 눌렀을 때 */
 function tapSlot(ref) {
   if (paint) return;
+  if (sel?.done) { const same = sel.ref === ref; sel = null; if (same) return render(); render(); }
   if (sel) {
     const src = sel;
     if (lockedEntry(tab)) { sel = src.ref !== ref && getAt(ref) && person(getAt(ref)) ? { ref } : null; return render(); }
@@ -89,7 +90,7 @@ function tapSlot(ref) {
 }
 function tapPool(pid) {
   if (lockedEntry(tab)) return toast(lockText(lockedEntry(tab)));
-  if (sel?.ref && getAt(sel.ref)) { const to = sel.ref; sel = null; moveTo({ pid }, to); }
+  if (sel?.ref && !sel.done && getAt(sel.ref)) { const to = sel.ref; sel = null; moveTo({ pid }, to); }
   else sel = sel?.pid === pid ? null : { pid };
   render();
 }
@@ -143,7 +144,10 @@ function tread(ratio, color) {
 function spaceSeat(ref, d) {
   const sp = Math.max(0, Math.min(6, (slotOf(ref).sp || 0) + d));
   if (sp === (slotOf(ref).sp || 0)) return;
+  const kept = sel?.ref;
   change('dan', `${Number(ref.split(':')[0]) + 1}단 간격 ${d > 0 ? '넓힘' : '좁힘'}`, () => slotOf(ref).sp = sp);
+  // 간격은 여러 번 누르므로 조절판은 남기되, 다른 자리를 누르면 바꾸지 않고 새로 고른다
+  if (kept) { sel = { ref: kept, done: true }; render(); }
 }
 
 const SEAT_GAP = .3;   // 자리 폭에서 사람 사이로 비워 두는 비율 (한 사람만 더 띄우려면 이름을 눌러 조절)
@@ -386,6 +390,17 @@ document.addEventListener('pointermove', e => {
 document.addEventListener('pointerup', e => { if (drag && e.pointerId === drag.id) endDrag(true); });
 document.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) endDrag(false); });
 document.addEventListener('touchmove', e => { if (drag?.active) e.preventDefault(); }, { passive: false });
+/* 자리·조절판이 아닌 곳을 누르면 선택을 푼다. 화면은 다시 그리지 않는다 (입력 중인 칸이 유지되게) */
+function deselect() {
+  sel = null;
+  $('#selbar').hidden = true;
+  const panel = $('.phone > .panel');
+  if (panel) panel.style.visibility = '';
+  document.querySelectorAll('.sel').forEach(n => n.classList.remove('sel'));
+}
+document.addEventListener('click', e => {
+  if (sel && !e.target.closest('[data-slot], [data-pid], #selbar, #dlg')) deselect();
+}, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest('[data-drag]')) e.preventDefault(); });
 document.addEventListener('dragstart', e => e.preventDefault());
 document.addEventListener('click', e => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
