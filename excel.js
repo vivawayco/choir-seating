@@ -1,5 +1,5 @@
 /* 찬양단 배치도 엑셀 양식 읽기: 시트 하나가 배치도 하나 */
-const STAGE_MID = 10;   // 양식의 20칸(B~U)에서 가운데. 칸 하나 = 반 자리
+const STAGE_MID = 7;    // 앱 새 배치의 가운데 위치. 칸 하나 = 반 자리
 
 /* "43.12.27", "2026-12-27", "12/27", 엑셀 날짜 숫자를 모두 읽는다 */
 function sheetDate(v) {
@@ -57,6 +57,9 @@ function stageLayout(sheet, idOf) {
   layout.date = sheet.date;
   layout.name = sheet.name;
   const mic = new Set(), used = new Set();
+  // 엑셀에서 어느 쪽에 적었든, 적힌 덩어리 전체의 가운데를 무대 가운데에 둔다 (단끼리의 어긋남은 그대로)
+  const cols = sheet.rows.flat().map(x => x.col);
+  const middle = Math.round((Math.min(...cols) + Math.max(...cols) + 2) / 2);
   layout.steps = layout.steps.map((blank, s) => {
     const row = sheet.rows[s];
     if (!row.length) return { ...blank, on: false, seats: blank.seats.map(() => slot()) };
@@ -74,7 +77,7 @@ function stageLayout(sheet, idOf) {
       seats.push(seat);
       next += space + 2;
     }
-    return { on: true, start: row[0].col - STAGE_MID, seats };
+    return { on: true, start: row[0].col - middle + STAGE_MID, seats };
   });
   layout.mic = [...mic];
   layout.note = sheet.note.join('\n');

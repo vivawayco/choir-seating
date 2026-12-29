@@ -147,8 +147,9 @@ function danSheet(l, live) {
   const sheet = el('div', { className: phone ? 'sheet mini' : 'sheet' });
   if (!live) sheet.classList.add('report');
   const wrap = el('div', { className: 'stageWrap' });
-  const min = Math.min(...l.steps.map(s => s.start));
-  const end = Math.max(...l.steps.map(s => s.start + s.seats.reduce((sum, seat) => sum + 2 + (seat.sp || 0), 0)));
+  const used = l.steps.some(s => s.on) ? l.steps.filter(s => s.on) : l.steps;   // 비운 단은 가운데 계산에서 뺀다
+  const min = Math.min(...used.map(s => s.start));
+  const end = Math.max(...used.map(s => s.start + s.seats.reduce((sum, seat) => sum + 2 + (seat.sp || 0), 0)));
   const span = Math.max(end - min, 18);
   const pad = (span - (end - min)) / 2;
   // 이름 세 글자가 이름표 안에 들어가는 글자 크기
