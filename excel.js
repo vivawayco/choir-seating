@@ -10,12 +10,14 @@ function sheetDate(v) {
   const date = new Date(y, m - 1, d);
   return m >= 1 && m <= 12 && date.getDate() === d ? isoDate(date) : '';
 }
-const isYellow = cell => {
+const fillOf = cell => {
   const rgb = cell?.s?.fgColor?.rgb;
-  if (!rgb || cell.s.patternType === 'none') return false;
-  const [r, g, b] = rgb.slice(-6).match(/../g).map(h => parseInt(h, 16));
-  return r > 200 && g > 140 && b < 180;
+  if (!rgb || cell.s.patternType === 'none') return null;
+  return rgb.slice(-6).match(/../g).map(h => parseInt(h, 16));
 };
+/* 노랑·주황 칸 = 마이크싱어, 빨강 칸 = 리더 */
+const isYellow = cell => { const c = fillOf(cell); return !!c && c[0] > 200 && c[1] > 140 && c[2] < 180; };
+const isRed = cell => { const c = fillOf(cell); return !!c && c[0] > 170 && c[1] < 110 && c[2] < 110; };
 const cleanName = v => String(v ?? '').replace(/[★☆*♣\s]/g, '').normalize('NFC');
 
 /* 시트 → {date, name, rows:[[{col,name,mic}] 1~4단], clap, sides, note} . 비어 있으면 null */
@@ -31,14 +33,14 @@ function readStageSheet(ws) {
     for (let c = 1; c <= Math.min(range.e.c, 40); c++) {
       const cell = at(r, c);
       const text = String(cell?.v ?? '').trim();
-      if (text) cells.push({ col: c - 1, text, value: cell.v, mic: isYellow(cell) });
+      if (text) cells.push({ col: c - 1, text, value: cell.v, mic: isYellow(cell), lead: isRed(cell) });
     }
     const step = label.match(/^([1-4])(단|층)$/);
     if (label === '날짜') { out.rawDate = cells[0]?.value ?? ''; out.date = sheetDate(out.rawDate); }
     else if (label === '모임명') out.name = (cells[0]?.text || '').slice(0, 40);
     else if (step) {
       seenStep = true;
-      out.rows[step[1] - 1] = cells.map(x => ({ col: x.col, name: cleanName(x.text), mic: x.mic })).filter(x => x.name);
+      out.rows[step[1] - 1] = cells.map(x => ({ col: x.col, name: cleanName(x.text), mic: x.mic, lead: x.lead })).filter(x => x.name);
     } else if (label === '박수천사') {
       out.clap = cells.flatMap(x => x.text.split(/[,\/·]/).map(t => ({ col: x.col, name: cleanName(t), mic: x.mic }))).filter(x => x.name).slice(0, 2);
     } else if (!seenStep) out.sides.push(...cells.map(x => x.text).filter(t => t === '알파' || t === '오메가'));
@@ -73,7 +75,7 @@ function stageLayout(sheet, idOf) {
       if (seats.length >= MAX_STEP_SEATS) break;
       const leader = x.name === '리더';
       const id = leader ? null : idOf(x.name);
-      const seat = slot(id && !used.has(id) ? id : null, leader ? 'leader' : 'seat');
+      const seat = slot(id && !used.has(id) ? id : null, leader || x.lead ? 'leader' : 'seat');
       if (seat.p) { used.add(seat.p); if (x.mic) mic.add(seat.p); }
       if (space) seat.sp = space;
       seats.push(seat);
@@ -123,7 +125,7 @@ function stagePreview(sheets) {
     const twice = [...new Set(row.map(x => x.name).filter((n, i, all) => all.indexOf(n) !== i))];
     return el('div', { className: 'importRow' },
       el('b', { textContent: `${dayLabel(s.date)} · ${s.name}` }),
-      el('span', { textContent: `${row.length}명 · 마이크 ${row.filter(x => x.mic).length}명` }),
+      el('span', { textContent: `${row.length}명 · 마이크 ${row.filter(x => x.mic).length}명 · 리더 ${row.filter(x => x.lead).length}명` }),
       same ? el('em', { textContent: owns(same) ? '같은 날짜·모임명이 있어 덮어씁니다' : `${ownerName(same)} 님이 저장한 배치라 건너뜁니다` }) : null,
       twice.length ? el('em', { textContent: `두 번 적힌 이름은 처음 자리만: ${twice.join(', ')}` }) : null);
   });
