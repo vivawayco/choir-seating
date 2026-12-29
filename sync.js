@@ -6,6 +6,7 @@ let sb = window.supabase?.createClient(SB_URL, SB_KEY);
 let user = null;
 let meta = { version: 0, dirty: false, photos: {} };   // 마지막으로 DB와 맞춘 상태
 let edits = 0, pushTimer, queue = Promise.resolve(), status = 'off';
+let syncing = false;      // 로그인 뒤 처음 받아 오는 중
 
 const sig = photo => `${photo.length}:${photo.slice(-32)}`;
 const check = res => { if (res.error) throw res.error; return res.data; };
@@ -21,7 +22,7 @@ function setStatus(s) {
   status = s;
   const b = $('#cloud');
   if (b) b.dataset.s = user ? s : 'wait';
-  if (b) b.textContent = !user ? 'DB 연결 중…' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
+  if (b) b.textContent = !navigator.onLine ? '오프라인' : !user ? 'DB 연결 중…' : { saving: '저장 중…', error: '⚠ DB 저장 대기', off: '☁ DB 연결됨' }[s];
 }
 
 /* save()가 불릴 때마다 */
@@ -39,7 +40,8 @@ async function push() {
   const startEdits = edits;
   const data = structuredClone(state);
   const photos = {};
-  data.people.forEach(p => { if (p.photo) photos[p.id] = p.photo; p.photo = ''; });
+  // ph = 사진 표시. 받는 쪽은 바뀐 사진만 내려받는다
+  data.people.forEach(p => { if (p.photo) { photos[p.id] = p.photo; p.ph = sig(p.photo); } else delete p.ph; p.photo = ''; });
 
   const changed = Object.entries(photos).filter(([id, ph]) => meta.photos[id] !== sig(ph));
   for (let i = 0; i < changed.length; i += 20)
@@ -82,24 +84,30 @@ async function pull() {
   }
   if (head.version === meta.version) { if (meta.dirty) return push(); return setStatus('off'); }
 
+  $('#loadbar').hidden = false;
+  try { await receive(); } finally { $('#loadbar').hidden = true; }
+}
+
+async function receive() {
   const startEdits = edits;
   const row = check(await sb.from('choir_doc').select('data,version').eq('id', 1).single());
-  const photos = [];
-  for (let from = 0; ; from += 200) {
-    const part = check(await sb.from('choir_photos').select('person_id,photo').order('person_id').range(from, from + 199));
-    photos.push(...part);
-    if (part.length < 200) break;
-  }
+  // 이 기기에 같은 사진이 있으면 다시 받지 않는다
+  const have = new Map(state.people.filter(p => p.photo).map(p => [p.id, p.photo]));
+  const same = p => p.ph && have.has(p.id) && sig(have.get(p.id)) === p.ph;
+  const need = row.data.people.filter(p => !same(p)).map(p => p.id);
+  const batches = [];
+  for (let from = 0; from < need.length; from += 80) batches.push(need.slice(from, from + 80));
+  const got = await Promise.all(batches.map(async ids => check(await sb.from('choir_photos').select('person_id,photo').in('person_id', ids))));
   if (edits !== startEdits) return pull();
-  const byId = new Map(photos.map(x => [x.person_id, x.photo]));
-  row.data.people.forEach(p => p.photo = byId.get(p.id) || '');
+  const byId = new Map(got.flat().map(x => [x.person_id, x.photo]));
+  row.data.people.forEach(p => p.photo = same(p) ? have.get(p.id) : byId.get(p.id) || '');
   if (!validState(row.data)) throw new Error('데이터베이스 내용의 형식이 다릅니다');
 
   const lost = meta.dirty;
   if (lost || !meta.version) await idbPut('before-cloud', state);   // 만약을 위한 이 기기 사본
   state = row.data;
   past.length = future.length = 0; sel = null;
-  meta = { version: row.version, dirty: false, photos: Object.fromEntries(photos.map(x => [x.person_id, sig(x.photo)])) };
+  meta = { ...meta, version: row.version, dirty: false, photos: Object.fromEntries(state.people.filter(p => p.photo).map(p => [p.id, sig(p.photo)])) };
   await idbPut('v2', state);
   await idbPut('sync-meta', meta);
   render(); setStatus('off');
@@ -109,11 +117,13 @@ async function pull() {
 /* ── 로그인 화면과 로그인 유지 ── */
 function lock(message = '') {
   user = null; sel = null;
+  booted();
   if ($('#dlg').open) closeDlg();
   document.body.classList.add('locked');
   $('#loginMsg').textContent = message;
 }
 function unlock() {
+  booted();
   document.body.classList.remove('locked');
   $('#loginForm').reset();
 }
@@ -130,10 +140,11 @@ async function signedIn(account) {
   user = account;
   meta.profile = { name: account.user_metadata?.name, duty: account.user_metadata?.duty };
   meta.member = account.id; idbPut('sync-meta', meta);
+  syncing = !res.error;
+  render();
   unlock();
   setStatus(res.error ? 'error' : 'off');
-  if (tab === 'settings') render();
-  enqueue(pull);
+  enqueue(pull).then(() => { syncing = false; if (!$('#dlg').open && !drag && !isBoard()) render(); });
 }
 
 /* 이 기기에서만 로그아웃 (같은 계정을 쓰는 다른 기기는 그대로) */
@@ -173,7 +184,10 @@ async function login(e) {
   e.preventDefault();
   if (!sb) return $('#loginMsg').textContent = '인터넷에 연결한 뒤 새로고침해 주세요.';
   $('#loginMsg').textContent = '확인 중…';
-  const { data, error } = await sb.auth.signInWithPassword({ email: $('#loginEmail').value.trim(), password: $('#loginPassword').value });
+  const button = $('#loginForm button');
+  button.disabled = true; button.classList.add('working');
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('#loginEmail').value.trim(), password: $('#loginPassword').value })
+    .finally(() => { button.disabled = false; button.classList.remove('working'); });
   if (error) return $('#loginMsg').textContent = '로그인하지 못했습니다. 이메일과 비밀번호를 확인해 주세요.';
   await signedIn(data.user);
 }
@@ -197,6 +211,7 @@ async function startCloud() {
     else if (meta.member) sb.auth.getSession().then(({ data }) => data.session && signedIn(data.session.user));
   };
   document.addEventListener('visibilitychange', refresh);
-  addEventListener('online', refresh);
+  addEventListener('online', () => { setStatus(status); refresh(); });
+  addEventListener('offline', () => setStatus(status));
   setInterval(refresh, 20000);
 }

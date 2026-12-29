@@ -99,11 +99,13 @@ async function importStage(file) {
   if (!file) return;
   if (!window.XLSX) return alert('엑셀을 읽으려면 인터넷 연결이 필요합니다.');
   let sheets;
+  busy('엑셀을 읽는 중…');
   try {
     const book = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array', cellStyles: true });
     sheets = book.SheetNames.filter(n => !/^(작성|설명)/.test(n))
       .map(n => ({ tab: n, data: readStageSheet(book.Sheets[n]) })).filter(x => x.data);
   } catch (e) { return alert('파일을 읽지 못했습니다: ' + e.message); }
+  finally { busy(); }
   if (!sheets.length) return alert('배치도 양식의 내용이 없습니다. [양식 받기]로 받은 파일에 1단~4단 이름을 적어 주세요.');
   const bad = sheets.filter(x => !x.data.date || !x.data.name);
   if (bad.length) return alert(`[${bad.map(x => x.tab).join(', ')}] 시트의 날짜와 모임명을 확인해 주세요.\n날짜 예) 2026-12-27 또는 43.12.27`);

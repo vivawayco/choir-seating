@@ -437,12 +437,14 @@ async function deliver(canvas, name) {
 async function saveImage(part) {
   const phone = matchMedia('(pointer: coarse)').matches;
   try {
-    if (phone) toast('이미지를 만드는 중…');
+    busy('이미지를 만드는 중…');
+    await new Promise(ok => setTimeout(ok, 30));      // 표시가 먼저 그려지게
     const view = part ? visibleRange() : null;
     if (part && !view) return toast('배치도가 화면에 보이게 한 뒤 눌러 주세요');
     const name = fileBase() + (view ? `_${sideText(cur(), view)}` : '') + '.jpg';
     await deliver(await capture(view), name);
   } catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
+  finally { busy(); }
 }
 
 /* 휴대폰: 웹은 사진 앱에 몰래 넣을 수 없어서, 공유 창의 '이미지 저장'을 거친다.
@@ -470,12 +472,14 @@ function photoDialog(blob, name, src) {
 async function savePdf() {
   try {
     if (!window.jspdf) throw new Error('인터넷 연결이 필요합니다');
+    busy('PDF를 만드는 중…');
     const c = await capture();
     const pdf = new jspdf.jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
     const k = Math.min(281 / c.width, 194 / c.height);
     pdf.addImage(c.toDataURL('image/jpeg', .93), 'JPEG', (297 - c.width * k) / 2, (210 - c.height * k) / 2, c.width * k, c.height * k);
     pdf.save(fileBase() + '.pdf');
   } catch (e) { alert('PDF를 만들지 못했습니다: ' + e.message); }
+  finally { busy(); }
 }
 function fillPrintArea() {
   if (tab !== 'dan' && tab !== 'dae') return;

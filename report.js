@@ -140,10 +140,10 @@ async function saveReport() {
   if (reporting) return;
   reporting = true;
   try {
-    toast('사진 배경을 지우는 중… 처음에는 조금 걸립니다');
+    busy('사진 배경을 지우는 중… 처음에는 조금 걸립니다');
     const l = structuredClone(cur());
     const name = `${l.date}_${l.name}_보고용`.replace(/[\\/:*?"<>|]/g, '-') + '.jpg';
     await deliver(await reportCanvas(l), name);
   } catch (e) { alert('보고용 이미지를 만들지 못했습니다: ' + e.message); }
-  finally { reporting = false; }
+  finally { reporting = false; busy(); }
 }

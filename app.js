@@ -468,6 +468,8 @@ function saveNow() {
   log(tab, `저장: ${layoutTitle(l)}`);
   save(); render(); toast(myId() && !myLabel() ? '저장했습니다. [설정]에서 이름·사명을 적어 주세요' : `저장했습니다: ${layoutTitle(l)}`);
 }
+const skeletons = () => [el('p', { className: 'muted', textContent: '저장 목록을 불러오는 중…' }),
+  ...[1, 2, 3].map(() => el('div', { className: 'card skeleton' }, el('i'), el('i')))];
 function savedView() {
   purgeTrash();
   const q = el('input', { type: 'search', placeholder: '날짜(12/27, 2026-12) 또는 모임명 검색', value: savedQuery, style: 'width:min(320px,100%)' });
@@ -479,7 +481,8 @@ function savedView() {
     list.replaceChildren(...dates.map(d => el('section', { className: 'card group' },
       el('h3', { textContent: `${d} (${'일월화수목금토'[new Date(d + 'T00:00').getDay()]})` }),
       hits.filter(s => s.layout.date === d).map(entryRow))));
-    if (!dates.length) list.append(el('p', { className: 'muted', textContent: state.saved.length ? '검색 결과가 없습니다.' : '저장한 배치가 없습니다. 배치 화면의 [저장]을 눌러 주세요.' }));
+    if (!dates.length && syncing) list.append(...skeletons());
+    else if (!dates.length) list.append(el('p', { className: 'muted', textContent: state.saved.length ? '검색 결과가 없습니다.' : '저장한 배치가 없습니다. 배치 화면의 [저장]을 눌러 주세요.' }));
   };
   q.oninput = () => { savedQuery = q.value.trim(); draw(); };
   draw();
@@ -598,7 +601,7 @@ function newLayout(type) {
 }
 function listView(type) {
   purgeTrash();
-  const draft = draftOf(type);
+  const draft = syncing ? null : draftOf(type);
   const items = state.saved.filter(s => s.type === type)
     .sort((a, b) => b.layout.date.localeCompare(a.layout.date) || (b.updated || 0) - (a.updated || 0));
   const card = (title, sub, open, extra, className = '', by = '') => el('div', { className: 'card listItem ' + className },
@@ -622,7 +625,8 @@ function listView(type) {
     draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type),
       el('div', { className: 'side' }, btn('삭제', () => removeDraft(type), 'danger')), 'draft') : null,
     rows,
-    items.length ? null : el('p', { className: 'muted', textContent: '저장한 배치가 없습니다. [＋ 새 배치]로 만들고 [저장]을 누르면 여기에 쌓입니다.' }),
+    !items.length && syncing ? skeletons() : null,
+    items.length || syncing ? null : el('p', { className: 'muted', textContent: '저장한 배치가 없습니다. [＋ 새 배치]로 만들면 자동으로 저장되어 여기에 쌓입니다.' }),
     trashBox(type))];
 }
 

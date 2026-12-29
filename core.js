@@ -83,6 +83,13 @@ function openDlg(...nodes) {
 document.addEventListener('touchstart', () => { }, { passive: true });   // 아이폰에서도 누르는 느낌(:active)이 나오게
 const closeDlg = () => dlg.close();
 
+/* 시작 화면 걷기 / 오래 걸리는 작업 표시 */
+const booted = () => document.body.classList.remove('booting');
+function busy(message) {
+  const b = $('#busy');
+  b.hidden = !message;
+  if (message) b.querySelector('span').textContent = message;
+}
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
