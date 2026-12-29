@@ -163,7 +163,7 @@ function renderSelbar() {
   };
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }),
     tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', lockedEntry(tab) ? '' : sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
-    ...(sel.ref && tab === 'dan' && !lockedEntry(tab) ? [space()] : []),
+    ...(sel.ref && tab === 'dan' && !lockedEntry(tab) ? [space(), btn(cur().mic?.includes(id) ? '마이크 빼기' : '마이크 표시', () => toggleMic(id))] : []),
     ...(sel.ref && !lockedEntry(tab) ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
       btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
     btn(lockedEntry(tab) ? '닫기' : '취소', () => { sel = null; render(); }));
@@ -177,6 +177,18 @@ function renderSelbar() {
 }
 
 /* ── 배치 탭 ── */
+/* 마이크싱어는 자리가 아니라 사람에게 붙는다 (자리를 바꿔도 따라간다) */
+function toggleMic(id) {
+  const on = cur().mic?.includes(id);
+  change('dan', `${pname(id)} 마이크 ${on ? '빼기' : '표시'}`, () => cur().mic = on ? cur().mic.filter(x => x !== id) : [...(cur().mic || []), id]);
+}
+/* 복장·박수·불참처럼 배치도에 같이 적어 두는 글. 사진·인쇄에도 나온다 */
+function noteBox(l) {
+  const note = el('textarea', { value: l.note || '', rows: Math.max(3, (l.note || '').split('\n').length), maxLength: 1000, readOnly: !!lockedEntry(tab), placeholder: '예) 복장: 3층 하늘색 셔츠 / 불참: 홍길동(직장)' });
+  note.setAttribute('aria-label', '안내 메모');
+  note.onchange = () => change(tab, '안내 메모 변경', () => cur().note = note.value.trim());
+  return el('div', { className: 'noteBox' }, el('label', { textContent: '안내 메모 (사진·인쇄에도 나옵니다)' }), note);
+}
 function dateInput(l) {
   const date = el('input', { type: 'date', value: l.date });
   date.onchange = () => date.value && !takenByOther(tab, date.value, cur().name) && change(tab, `날짜 변경 ${date.value}`, () => cur().date = date.value);
@@ -265,7 +277,7 @@ function daePanel() {
 function moreSheet() {
   const l = cur();
   const act = (text, fn) => btn(text, () => { closeDlg(); fn(); }, 'row');
-  openDlg(el('h2', { textContent: '더보기' }), findBox(),
+  openDlg(el('h2', { textContent: '더보기' }), findBox(), noteBox(l),
     el('div', { className: 'rows' },
       act('사진으로 저장 (PNG)', () => savePng()),
       act('PDF로 저장', savePdf),
@@ -309,7 +321,7 @@ function deskBoard(l) {
     el('div', { className: 'paintbar' }, btn('구역 색칠', togglePaint, paint ? 'on' : ''), btn('끼워넣기', toggleInsert, insertMode ? 'on' : ''),
       paint ? paintButtons() : null, el('span', { className: 'grow' }), showPicker(l), gridSettings(l)),
     el('div', { className: 'gridScroll' }, daeGrid(l, true, daeView(l))), zoneLegend(l));
-  main.append(logBox());
+  main.append(noteBox(l), logBox());
   return [el('div', { className: 'work' }, poolPanel(), main)];
 }
 
@@ -347,7 +359,8 @@ function counts() {
   const items = tab === 'dae'
     ? Object.entries(DAE_PARTS).map(([k, n]) => el('span', {}, el('i', { style: `background:${ZONES[k][1]};border:1px solid #0003` }), `${n} ${placed.filter(p => p.daePart === k).length}명`))
     : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, el('i', { style: `background:${GENDER_COLOR[k]}` }), `${n} ${placed.filter(p => p.gender === k).length}명`));
-  return el('div', { className: 'counts' }, items, el('b', { textContent: `배치 ${placed.length}명` }));
+  const mic = tab === 'dan' ? placed.filter(p => cur().mic?.includes(p.id)).length : 0;
+  return el('div', { className: 'counts' }, items, mic ? el('span', {}, el('i', { style: 'background:var(--mic)' }), `마이크 ${mic}명`) : null, el('b', { textContent: `배치 ${placed.length}명` }));
 }
 
 function logBox() {
@@ -529,6 +542,7 @@ function listView(type) {
       }, 'danger') : null), '', byText(s)));
   return [el('div', { className: 'listView' },
     el('div', { className: 'listHead' }, el('h2', { textContent: `${TITLES[type]} 저장 목록` }), btn('＋ 새 배치', () => newLayout(type), 'primary')),
+    type === 'dan' ? excelTools() : null,
     draft ? card('저장 안 한 작업 이어서 하기', `${dayLabel(draft.date)} · ${draft.name} · ${placedCount(type, draft)}명`, () => openEditor(type), null, 'draft') : null,
     rows,
     items.length ? null : el('p', { className: 'muted', textContent: '저장한 배치가 없습니다. [＋ 새 배치]로 만들고 [저장]을 누르면 여기에 쌓입니다.' }))];

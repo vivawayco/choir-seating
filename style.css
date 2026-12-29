@@ -1,6 +1,6 @@
 /* ── 색과 기본 ── */
 :root{
-  --navy:#143854;--male:#143854;--female:#d9547a;--leader:#e7a64a;
+  --navy:#143854;--male:#143854;--female:#d9547a;--leader:#e7a64a;--mic:#ffc000;
   --ink:#17212b;--mute:#6b7684;--line:#e5e8ec;--bg:#f4f5f7;--soft:#f0f2f5;--focus:#2f6fed;
   --radius:12px;--card:0 1px 2px #17212b0a
 }
@@ -385,3 +385,16 @@ dialog[open]::backdrop{animation:fadeIn .28s ease}
 @keyframes fadeIn{from{opacity:0}}
 @media(max-width:760px),(pointer:coarse){@keyframes sheetIn{from{transform:translateY(100%)}}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important}dialog[open],dialog[open]::backdrop,#toast,#selbar{animation:none!important}}
+
+/* 마이크싱어·알파/오메가·안내 메모·엑셀 */
+.pill.mic,.pill.mic:hover{background:var(--mic);color:#1d2733;border:2px solid var(--c)}
+.sides{display:flex;justify-content:space-around;margin:0 0 6px;font-weight:700;font-size:clamp(11px,1.4cqw,15px);color:var(--navy);flex:none}
+.noteBox{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.noteBox label{font-size:13px;font-weight:600;color:var(--mute)}
+.noteBox textarea{width:100%;resize:vertical;line-height:1.5}
+.noteOut{white-space:pre-line;margin-top:16px;font-size:17px;line-height:1.7;max-width:1350px}
+.excelTools{display:flex;align-items:center;gap:14px;margin-bottom:6px}
+.excelTools a{font-size:13px;font-weight:600;color:var(--navy);padding:8px 2px}
+.importRow{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}
+.importRow em{font-style:normal;font-size:13px;color:#9a5b00}
+.importRow span{font-size:13px;color:var(--mute)}

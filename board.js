@@ -153,6 +153,7 @@ function danSheet(l, live) {
   const pad = (span - (end - min)) / 2;
   // 이름 세 글자가 이름표 안에 들어가는 글자 크기
   wrap.append(el('div', { className: 'screen', textContent: '무대 · 스크린' }));
+  if (l.sides?.length) wrap.append(el('div', { className: 'sides' }, l.sides.map(t => el('span', { textContent: t }))));
   // 앞에서 본 계단: 위(4단)로 갈수록 좁아지고, 단끼리 붙어 있다
   const stairs = el('div', { className: 'stairs' });
   const widths = phone ? [100, 97, 94, 91] : [100, 94, 88, 82];
@@ -179,7 +180,7 @@ function danSheet(l, live) {
       x += 2;
       const gap = seat.k === 'gap';
       const node = el(live ? 'button' : 'div', {
-        className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
+        className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (p && l.mic?.includes(p.id) ? ' mic' : '') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
         style: `left:${left(at) + (band * 2 / span - pillWidth) / 2 / width * 100}%;width:${pillWidth / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
       });
@@ -194,7 +195,7 @@ function danSheet(l, live) {
   }
   wrap.append(stairs);
   const dot = (c, t) => el('span', {}, el('i', { style: `background:${c};width:22px` }), t);
-  wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '남성'), dot('var(--female)', '여성'), dot('var(--leader)', '리더 자리')),
+  wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '남성'), dot('var(--female)', '여성'), dot('var(--leader)', '리더 자리'), l.mic?.length ? dot('var(--mic)', '마이크싱어') : null),
     el('div', { className: 'audience', textContent: '▼ 관객석(정면) ▼' }));
   sheet.append(wrap);
   return sheet;
@@ -388,6 +389,7 @@ function printable(view) {
     el('p', { textContent: `${l.date} · ${tab === 'dan' ? '찬양단' : '찬양대'}` + (view ? ` · 가운데에서 ${sideText(l, view)}` : ''), style: 'text-align:center;margin:-8px 0 12px;color:#6a7787' }));
   if (tab === 'dan') box.append(danSheet(l, false));
   else box.append(daeGrid(l, false, view), zoneLegend(l));
+  if (l.note) box.append(el('p', { className: 'noteOut', textContent: l.note }));
   return box;
 }
 async function capture(view) {
