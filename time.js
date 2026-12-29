@@ -96,7 +96,7 @@ function timeSheet(t, on) {
     el('dl', {}, info.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])));
   const rows = schedule(t).map((r, i) => {
     const row = r.item.sep ? el('li', { className: 'sep' }, el('span', { textContent: r.item.label }))
-      : el('li', { className: r.item.key ? 'key' : '' }, el('time', { textContent: `${hhmm(r.from)} – ${hhmm(r.to)}` }),
+      : el('li', { className: r.item.key ? 'key' : '' }, el('time', {}, el('strong', { textContent: hhmm(r.from) }), el('span', { textContent: `~ ${hhmm(r.to)}` })),
         el('b', { textContent: r.item.label }), el('small', { textContent: `${r.item.at && on ? '📌 ' : ''}${r.item.dur}분` }),
         on && r.gap ? el('em', { className: r.gap < 0 ? 'over' : '', textContent: gapWords(r.gap) }) : null);
     return on ? tappable(row, () => on.row(i)) : row;
@@ -113,7 +113,7 @@ async function saveTimeImage(t) {
   document.body.append(box);
   try {
     await document.fonts.ready;
-    const canvas = await html2canvas(box, { scale: 2, backgroundColor: '#ffffff' });
+    const canvas = await html2canvas(box, { scale: 2.5, backgroundColor: '#ffffff' });
     await deliver(canvas, `${t.date}_${t.title || '타임테이블'}.jpg`.replace(/[\\/:*?"<>|]/g, '-'));
   } catch (e) { alert('이미지를 만들지 못했습니다: ' + e.message); }
   finally { box.remove(); busy(); }
@@ -165,7 +165,7 @@ function timeListView() {
 
 function timeEditor(t) {
   const mine = owns(t);
-  const paper = el('div', { className: 'card' });
+  const paper = el('div', { className: 'card sheetCard' });
   const draw = () => paper.replaceChildren(timeSheet(t, mine ? { canEdit: true, row: editRow, head: editInfo, note: editInfo } : null),
     ...(t.items.length ? [] : [el('p', { className: 'muted', textContent: '아래 버튼을 눌러 순서를 넣으세요.' })]));
   const changed = () => { touch(t); draw(); };

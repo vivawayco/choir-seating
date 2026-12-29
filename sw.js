@@ -1,5 +1,5 @@
 // 인터넷이 되면 최신 버전을 받고, 안 되면 저장해 둔 것을 보여준다
-const CACHE = 'choir-seating-v44';
+const CACHE = 'choir-seating-v45';
 const FILES = ['./', 'index.html', 'style.css', 'core.js', 'board.js', 'app.js', 'sync.js', 'excel.js', 'report.js', 'time.js', 'dan-template.xlsx', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 const LIBS = ['https://cdn.jsdelivr.net/', 'https://cdn.sheetjs.com/', 'https://storage.googleapis.com/mediapipe-models/'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
