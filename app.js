@@ -366,7 +366,7 @@ function counts() {
     ? Object.entries(DAE_PARTS).map(([k, n]) => el('span', {}, el('i', { style: `background:${ZONES[k][1]};border:1px solid #0003` }), `${n} ${placed.filter(p => p.daePart === k).length}명`))
     : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, `${n} ${placed.filter(p => p.gender === k).length}명`));
   const mic = tab === 'dan' ? placed.filter(p => cur().mic?.includes(p.id)).length : 0;
-  return el('div', { className: 'counts' }, items, mic ? el('span', {}, el('i', { style: 'background:var(--mic)' }), `마이크 ${mic}명`) : null, el('b', { textContent: `배치 ${placed.length}명` }));
+  return el('div', { className: 'counts' }, items, el('span', { className: 'auto', textContent: '자동 저장' }), mic ? el('span', {}, el('i', { style: 'background:var(--mic)' }), `마이크 ${mic}명`) : null, el('b', { textContent: `배치 ${placed.length}명` }));
 }
 
 function logBox() {
@@ -438,6 +438,15 @@ function store(type, layout) {
   if (found) Object.assign(found, { layout: copy, updated: Date.now() }, mine);
   else state.saved.push({ id: uid(), type, layout: copy, updated: Date.now(), ...mine });
   return true;
+}
+/* 고칠 때마다 저절로 저장한다. 날짜·모임명을 바꾸면 새 항목이 되고 이전 것은 남는다 */
+function autoSave(type) {
+  const l = state.current[type];
+  if (!l.date || !l.name) return;
+  const found = sameEntry(type, l);
+  if (!found && !placedCount(type, l) && !l.note) return;          // 아무것도 없는 새 배치는 쌓지 않는다
+  if (found && !found.owner) Object.assign(found, { layout: structuredClone(l), updated: Date.now() });   // 주인 없는 배치는 [저장]을 눌러야 내 것이 된다
+  else store(type, l);
 }
 function metaDialog(title, base, onOk) {
   const date = el('input', { type: 'date', value: base.date });

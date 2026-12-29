@@ -197,6 +197,7 @@ function change(tab, text, fn, loading = false) {
   if (past.length > 100) past.shift();
   future.length = 0;
   log(tab, text);
+  if (!loading) autoSave(tab);
   save(); render();
 }
 function timeTravel(from, to, label) {
@@ -206,6 +207,7 @@ function timeTravel(from, to, label) {
   state.current = JSON.parse(step.before);
   log(step.tab, `${label}: ${step.text}`);
   sel = null;
+  autoSave(step.tab);
   save(); render();
 }
 const undo = () => timeTravel(past, future, '실행 취소');
