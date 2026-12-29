@@ -8,25 +8,30 @@ let search = '';
 
 /* ── 자리 다루기 (두 배치 공통) ── */
 const cur = () => state.current[tab];
+const CLAP = ['알파 박수천사', '오메가 박수천사'];     // 찬양단 1단 앞의 두 자리: 'c:0', 'c:1'
+const isClap = ref => ref.startsWith('c:');
 function getAt(ref) {
   if (tab === 'dae') return cur().cells[ref] || null;
+  if (isClap(ref)) return cur().clap?.[ref.slice(2)] || null;
   const [s, i] = ref.split(':').map(Number);
   return cur().steps[s].seats[i].p;
 }
 function setAt(ref, pid) {
   if (tab === 'dae') { if (pid) cur().cells[ref] = pid; else delete cur().cells[ref]; return; }
+  if (isClap(ref)) { const clap = [...(cur().clap || [null, null])]; clap[ref.slice(2)] = pid || null; cur().clap = clap; return; }
   const [s, i] = ref.split(':').map(Number);
   cur().steps[s].seats[i].p = pid || null;
 }
 const slotOf = ref => { const [s, i] = ref.split(':').map(Number); return cur().steps[s].seats[i]; };
-const isBlocked = ref => tab === 'dan' && (slotOf(ref).k === 'gap' || !cur().steps[ref.split(':')[0]].on);
+const isBlocked = ref => tab === 'dan' && !isClap(ref) && (slotOf(ref).k === 'gap' || !cur().steps[ref.split(':')[0]].on);
 function allRefs() {
   if (tab === 'dae') return Object.keys(cur().cells);
-  return cur().steps.flatMap((st, s) => st.on ? st.seats.map((_, i) => `${s}:${i}`) : []);
+  return [...cur().steps.flatMap((st, s) => st.on ? st.seats.map((_, i) => `${s}:${i}`) : []), 'c:0', 'c:1'];
 }
 const placedIds = () => new Set(allRefs().map(getAt).filter(id => id && person(id)));
 function refName(ref) {
   if (tab === 'dae') { const [r, c] = ref.split(',').map(Number); return `${r + 1}번째 줄 ${c + 1}번 칸`; }
+  if (isClap(ref)) return CLAP[ref.slice(2)];
   const [s, i] = ref.split(':').map(Number);
   return `${s + 1}단 ${i + 1}번`;
 }
@@ -106,10 +111,10 @@ function picker(ref) {
   group.onchange = () => { poolFilter.group = group.value; draw(); };
   q.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && found()[0]) choose(found()[0]); };
   draw();
-  const kinds = tab === 'dan' ? [['seat', '일반 자리'], ['leader', '리더 자리'], ['gap', '비움 자리']]
+  const kinds = tab === 'dan' && !isClap(ref) ? [['seat', '일반 자리'], ['leader', '리더 자리'], ['gap', '비움 자리']]
     .filter(([k]) => k !== slotOf(ref).k)
     .map(([k, t]) => btn(t + '로', () => { closeDlg(); change(tab, `${refName(ref)} ${t}로 변경`, () => { slotOf(ref).k = k; if (k === 'gap') slotOf(ref).p = null; }); })) : [];
-  const gap = tab === 'dan' && slotOf(ref).k === 'gap';
+  const gap = tab === 'dan' && !isClap(ref) && slotOf(ref).k === 'gap';
   openDlg(el('h2', { textContent: refName(ref) }), gap ? el('p', { textContent: '비움 자리입니다.' }) : el('div', {}, group, q, list),
     el('div', { className: 'actions' }, kinds, btn('닫기', closeDlg)));
 }
@@ -183,7 +188,7 @@ function danSheet(l, live) {
       const node = el(live ? 'button' : 'div', {
         className: 'pill ' + (gap ? 'gap' : p || lead ? 'filled' : 'empty') + (p && l.mic?.includes(p.id) ? ' mic' : '') + (live && sel?.ref === ref ? ' sel' : ''),
         textContent: gap ? (live ? '비움' : '') : p ? p.name : lead ? '리더' : '',
-        style: `left:${left(at) + (band * 2 / span - pillWidth) / 2 / width * 100}%;width:${pillWidth / width * 100}%;` + (lead ? '--c:var(--leader)' : p ? `--c:${GENDER_COLOR[p.gender]}` : '') + (!live && gap ? ';visibility:hidden' : '')
+        style: `left:${left(at) + (band * 2 / span - pillWidth) / 2 / width * 100}%;width:${pillWidth / width * 100}%;` + (lead ? '--c:var(--lead)' : p ? '--c:var(--male)' : '') + (!live && gap ? ';visibility:hidden' : '')
       });
       if (live) {
         node.dataset.slot = ref;
@@ -195,8 +200,25 @@ function danSheet(l, live) {
     stairs.append(step);
   }
   wrap.append(stairs);
+  // 박수천사: 1단 앞, 알파 쪽 가운데와 오메가 쪽 가운데
+  if (live || l.clap?.some(id => id && person(id))) wrap.append(el('div', { className: 'claps' }, el('small', { textContent: '박수천사' }), CLAP.map((title, i) => {
+    const ref = `c:${i}`;
+    const p = l.clap?.[i] && person(l.clap[i]);
+    const node = el(live ? 'button' : 'div', {
+      className: 'pill ' + (p ? 'filled' : 'empty') + (live && sel?.ref === ref ? ' sel' : ''),
+      textContent: p ? p.name : '',
+      style: `left:${25 + 50 * i - pillWidth / 2}%;width:${pillWidth}%;` + (p ? '--c:var(--male)' : live ? '' : 'visibility:hidden')
+    });
+    if (live) {
+      node.setAttribute('aria-label', p ? `${title} ${p.name}` : title);
+      node.dataset.slot = ref;
+      if (p) { node.dataset.drag = '1'; if (nameHit(p.name, search) && search) node.classList.add('flash'); }
+      node.onclick = () => tapSlot(ref);
+    }
+    return node;
+  })));
   const dot = (c, t) => el('span', {}, el('i', { style: `background:${c};width:22px` }), t);
-  wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '남성'), dot('var(--female)', '여성'), dot('var(--leader)', '리더 자리'), l.mic?.length ? dot('var(--mic)', '마이크싱어') : null),
+  wrap.append(el('div', { className: 'legend' }, dot('var(--male)', '찬양단'), dot('var(--lead)', '리더'), l.mic?.length ? dot('var(--mic)', '마이크싱어') : null),
     el('div', { className: 'audience', textContent: '▼ 관객석(정면) ▼' }));
   sheet.append(wrap);
   return sheet;

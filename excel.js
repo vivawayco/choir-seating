@@ -18,12 +18,12 @@ const isYellow = cell => {
 };
 const cleanName = v => String(v ?? '').replace(/[★☆*♣\s]/g, '').normalize('NFC');
 
-/* 시트 → {date, name, rows:[[{col,name,mic}] 1~4단], sides, note} . 비어 있으면 null */
+/* 시트 → {date, name, rows:[[{col,name,mic}] 1~4단], clap, sides, note} . 비어 있으면 null */
 function readStageSheet(ws) {
   if (!ws['!ref']) return null;
   const range = XLSX.utils.decode_range(ws['!ref']);
   const at = (r, c) => ws[XLSX.utils.encode_cell({ r, c })];
-  const out = { date: '', rawDate: '', name: '', rows: [[], [], [], []], sides: [], note: [] };
+  const out = { date: '', rawDate: '', name: '', rows: [[], [], [], []], clap: [], sides: [], note: [] };
   let seenStep = false;
   for (let r = range.s.r; r <= range.e.r; r++) {
     const label = String(at(r, 0)?.v ?? '').replace(/\s/g, '');
@@ -39,10 +39,12 @@ function readStageSheet(ws) {
     else if (step) {
       seenStep = true;
       out.rows[step[1] - 1] = cells.map(x => ({ col: x.col, name: cleanName(x.text), mic: x.mic })).filter(x => x.name);
+    } else if (label === '박수천사') {
+      out.clap = cells.flatMap(x => x.text.split(/[,\/·]/).map(t => ({ col: x.col, name: cleanName(t), mic: x.mic }))).filter(x => x.name).slice(0, 2);
     } else if (!seenStep) out.sides.push(...cells.map(x => x.text).filter(t => t === '알파' || t === '오메가'));
     else if (label && cells.length) out.note.push(`${String(at(r, 0).v).trim()}: ${cells.map(x => x.text).join(' ')}`);
   }
-  return out.rows.some(row => row.length) ? out : null;
+  return out.rows.some(row => row.length) || out.clap.length ? out : null;
 }
 
 /* 같은 이름이 여러 명이면 찬양단 사람을 먼저 */
@@ -59,7 +61,7 @@ function stageLayout(sheet, idOf) {
   const mic = new Set(), used = new Set();
   // 엑셀에서 어느 쪽에 적었든, 적힌 덩어리 전체의 가운데를 무대 가운데에 둔다 (단끼리의 어긋남은 그대로)
   const cols = sheet.rows.flat().map(x => x.col);
-  const middle = Math.round((Math.min(...cols) + Math.max(...cols) + 2) / 2);
+  const middle = cols.length ? Math.round((Math.min(...cols) + Math.max(...cols) + 2) / 2) : 10;
   layout.steps = layout.steps.map((blank, s) => {
     const row = sheet.rows[s];
     if (!row.length) return { ...blank, on: false, seats: blank.seats.map(() => slot()) };
@@ -78,6 +80,14 @@ function stageLayout(sheet, idOf) {
       next += space + 2;
     }
     return { on: true, start: row[0].col - middle + STAGE_MID, seats };
+  });
+  // 박수천사: 두 명이면 왼쪽부터 알파·오메가, 한 명이면 적힌 쪽
+  layout.clap = [null, null];
+  sheet.clap.forEach((x, i) => {
+    const id = idOf(x.name);
+    if (!id || used.has(id)) return;
+    used.add(id); if (x.mic) mic.add(id);
+    layout.clap[sheet.clap.length > 1 ? i : x.col < middle ? 0 : 1] = id;
   });
   layout.mic = [...mic];
   layout.note = sheet.note.join('\n');
@@ -102,11 +112,11 @@ async function importStage(file) {
 
 /* 만들기 전에 무엇이 어떻게 들어가는지 보여 준다 */
 function stagePreview(sheets) {
-  const names = sheets.flatMap(s => s.rows.flat().map(x => x.name)).filter(n => n !== '리더');
+  const names = sheets.flatMap(s => [...s.rows.flat(), ...s.clap].map(x => x.name)).filter(n => n !== '리더');
   const unknown = [...new Set(names.filter(n => !findByName(n)))];
   const register = el('input', { type: 'checkbox', checked: true });
   const lines = sheets.map(s => {
-    const row = s.rows.flat().filter(x => x.name !== '리더');
+    const row = [...s.rows.flat(), ...s.clap].filter(x => x.name !== '리더');
     const same = sameEntry('dan', s);
     const twice = [...new Set(row.map(x => x.name).filter((n, i, all) => all.indexOf(n) !== i))];
     return el('div', { className: 'importRow' },

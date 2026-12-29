@@ -1,6 +1,6 @@
 /* ── 색과 기본 ── */
 :root{
-  --navy:#143854;--male:#143854;--female:#d9547a;--leader:#e7a64a;--mic:#ffc000;
+  --navy:#143854;--male:#143854;--female:#d9547a;--leader:#e7a64a;--mic:#ffc000;--lead:#e5533d;
   --ink:#17212b;--mute:#6b7684;--line:#e5e8ec;--bg:#f4f5f7;--soft:#f0f2f5;--focus:#2f6fed;
   --radius:12px;--card:0 1px 2px #17212b0a
 }
@@ -398,3 +398,10 @@ dialog[open]::backdrop{animation:fadeIn .28s ease}
 .importRow{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-bottom:1px solid var(--line)}
 .importRow em{font-style:normal;font-size:13px;color:#9a5b00}
 .importRow span{font-size:13px;color:var(--mute)}
+
+/* 박수천사 자리 (1단 앞) */
+.claps{position:relative;flex:none;height:4.6cqw;min-height:34px;margin-top:10px}
+.claps small{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:12px;font-weight:700;color:var(--mute);white-space:nowrap}
+.claps .pill{bottom:0;top:0;height:100%}
+.sheet.mini .claps{height:40px;min-height:0;margin-top:4px}
+.sheet.mini .claps .pill{height:100%;max-height:none}

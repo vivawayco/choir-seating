@@ -163,7 +163,9 @@ function renderSelbar() {
   };
   bar.replaceChildren(el('span', {}, el('b', { textContent: pname(id) }),
     tab === 'dae' ? el('em', { className: 'tall', textContent: person(id).height ? `키 ${person(id).height}cm` : '키 미입력' }) : '', lockedEntry(tab) ? '' : sel.ref ? ' 바꿀 자리를 누르세요' : ' 놓을 자리를 누르세요'),
-    ...(sel.ref && tab === 'dan' && !lockedEntry(tab) ? [space(), btn(cur().mic?.includes(id) ? '마이크 빼기' : '마이크 표시', () => toggleMic(id))] : []),
+    ...(sel.ref && tab === 'dan' && !isClap(sel.ref) && !lockedEntry(tab) ? [space(),
+      btn(cur().mic?.includes(id) ? '마이크 빼기' : '마이크 표시', () => toggleMic(id)),
+      btn(slotOf(sel.ref).k === 'leader' ? '리더 빼기' : '리더 표시', () => toggleLead(sel.ref))] : []),
     ...(sel.ref && !lockedEntry(tab) ? [btn('다른 사람', () => { const r = sel.ref; sel = null; render(); picker(r); }),
       btn('빼기', () => { const r = sel.ref; sel = null; removeFrom(r); })] : []),
     btn(lockedEntry(tab) ? '닫기' : '취소', () => { sel = null; render(); }));
@@ -181,6 +183,10 @@ function renderSelbar() {
 function toggleMic(id) {
   const on = cur().mic?.includes(id);
   change('dan', `${pname(id)} 마이크 ${on ? '빼기' : '표시'}`, () => cur().mic = on ? cur().mic.filter(x => x !== id) : [...(cur().mic || []), id]);
+}
+function toggleLead(ref) {
+  const on = slotOf(ref).k === 'leader';
+  change('dan', `${pname(getAt(ref))} 리더 ${on ? '빼기' : '표시'}`, () => slotOf(ref).k = on ? 'seat' : 'leader');
 }
 /* 복장·박수·불참처럼 배치도에 같이 적어 두는 글. 사진·인쇄에도 나온다 */
 function noteBox(l) {
@@ -358,7 +364,7 @@ function counts() {
   const placed = [...placedIds()].map(person);
   const items = tab === 'dae'
     ? Object.entries(DAE_PARTS).map(([k, n]) => el('span', {}, el('i', { style: `background:${ZONES[k][1]};border:1px solid #0003` }), `${n} ${placed.filter(p => p.daePart === k).length}명`))
-    : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, el('i', { style: `background:${GENDER_COLOR[k]}` }), `${n} ${placed.filter(p => p.gender === k).length}명`));
+    : [['M', '남'], ['F', '여']].map(([k, n]) => el('span', {}, `${n} ${placed.filter(p => p.gender === k).length}명`));
   const mic = tab === 'dan' ? placed.filter(p => cur().mic?.includes(p.id)).length : 0;
   return el('div', { className: 'counts' }, items, mic ? el('span', {}, el('i', { style: 'background:var(--mic)' }), `마이크 ${mic}명`) : null, el('b', { textContent: `배치 ${placed.length}명` }));
 }
@@ -493,7 +499,7 @@ const stable = v => JSON.stringify(v, (k, x) => x && typeof x === 'object' && !A
 /* 저장하지 않고 남아 있는 작업이 있으면 돌려준다 */
 function draftOf(type) {
   const l = state.current[type];
-  const used = type === 'dae' ? Object.keys(l.cells).length : l.steps.some(s => s.seats.some(x => x.p));
+  const used = placedCount(type, l);
   const saved = sameEntry(type, l);
   return used && (!saved || (owns(saved) && stable(saved.layout) !== stable(l))) ? l : null;
 }
@@ -510,7 +516,7 @@ function openLayout(type, layout, text) {
   return true;
 }
 const dayLabel = d => d ? `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일 (${'일월화수목금토'[new Date(d + 'T00:00').getDay()]})` : '날짜 없음';
-const placedCount = (type, l) => type === 'dae' ? Object.keys(l.cells).length : l.steps.reduce((n, s) => n + s.seats.filter(x => x.p).length, 0);
+const placedCount = (type, l) => type === 'dae' ? Object.keys(l.cells).length : l.steps.reduce((n, s) => n + s.seats.filter(x => x.p).length, 0) + (l.clap?.filter(Boolean).length || 0);
 function newLayout(type) {
   metaDialog('새 배치 만들기', { date: nextSunday(), name: '주일 낮예배' }, (date, name) => {
     const layout = { ...(type === 'dan' ? emptyDan() : emptyDae()), date, name };
