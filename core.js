@@ -191,14 +191,24 @@ function log() { }                 // 변경 내역은 남기지 않는다
 /* ── 실행 취소 ── */
 const past = [], future = [];
 const snapshot = () => JSON.stringify(state.current);
+const keyOf = type => { const { date, name } = state.current[type]; return { date, name }; };
+const sameKey = (a, b) => a.date === b.date && a.name === b.name;
+/* 날짜·모임명을 고친 것은 새 배치가 아니라 이름 바꾸기다. 저장 목록의 항목도 함께 옮긴다 (안 옮기면 복사본이 생긴다) */
+function renameEntry(type, from, to) {
+  const found = sameEntry(type, from);
+  if (found && owns(found) && !sameEntry(type, to)) Object.assign(found.layout, to);
+}
+
 /* 배치를 바꾸는 모든 작업은 이 함수를 거친다 */
 function change(tab, text, fn, loading = false) {
   const locked = !loading && lockedEntry(tab);             // 남이 저장한 배치는 고치지 않는다
   if (locked) { toast(lockText(locked)); return render(); }
-  const before = snapshot();
+  const before = snapshot(), was = keyOf(tab);
   fn();
   if (snapshot() === before) return;
-  past.push({ tab, text, before });
+  const renamed = !loading && !sameKey(was, keyOf(tab));      // loading 은 다른 배치를 여는 것
+  if (renamed) renameEntry(tab, was, keyOf(tab));
+  past.push({ tab, text, before, renamed });
   if (past.length > 100) past.shift();
   future.length = 0;
   log(tab, text);
@@ -209,8 +219,10 @@ function change(tab, text, fn, loading = false) {
 function timeTravel(from, to, label) {
   const step = from.pop();
   if (!step) return;
-  to.push({ tab: step.tab, text: step.text, before: snapshot() });
+  to.push({ tab: step.tab, text: step.text, before: snapshot(), renamed: step.renamed });
+  const was = keyOf(step.tab);
   state.current = JSON.parse(step.before);
+  if (step.renamed) renameEntry(step.tab, was, keyOf(step.tab));
   log(step.tab, `${label}: ${step.text}`);
   sel = null;
   autoSave(step.tab);

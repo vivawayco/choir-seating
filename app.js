@@ -193,16 +193,25 @@ function noteBox(l) {
   note.onchange = () => change(tab, '안내 메모 변경', () => cur().note = note.value.trim());
   return el('div', { className: 'noteBox' }, el('label', { textContent: '안내 메모 (사진·인쇄에도 나옵니다)' }), note);
 }
+/* 날짜·모임명 고치기. 이미 있는 배치와 겹치면 덮어쓰지 않고 되돌린다 */
+function rekey(key, value) {
+  const next = { date: cur().date, name: cur().name, [key]: value };
+  if (sameKey(next, cur())) return;
+  if (!next.name) { toast('모임명을 입력해 주세요'); return render(); }
+  if (takenByOther(tab, next.date, next.name)) return;
+  if (sameEntry(tab, next)) { toast('같은 날짜·모임명의 배치가 이미 있습니다'); return render(); }
+  change(tab, `${key === 'date' ? '날짜' : '모임명'} 변경 ${value}`, () => cur()[key] = value);
+}
 function dateInput(l) {
   const date = el('input', { type: 'date', value: l.date });
-  date.onchange = () => date.value && !takenByOther(tab, date.value, cur().name) && change(tab, `날짜 변경 ${date.value}`, () => cur().date = date.value);
+  date.onchange = () => date.value && rekey('date', date.value);
   return date;
 }
 function nameInput(l) {
   const name = el('input', { value: l.name, placeholder: '모임명', maxLength: 40 });
   name.setAttribute('list', 'meetings');
   name.setAttribute('aria-label', '모임명');
-  name.onchange = () => !takenByOther(tab, cur().date, name.value.trim()) && change(tab, `모임명 변경 ${name.value}`, () => cur().name = name.value.trim());
+  name.onchange = () => rekey('name', name.value.trim());
   return name;
 }
 function findBox() {
