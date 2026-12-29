@@ -82,16 +82,28 @@ function timetableText(t) {
   return [...head.filter(x => x !== false && x !== ''), '', ...body, ...(t.note ? ['', t.note] : [])].join('\n');
 }
 
-/* 보기 좋은 시간표 (미리보기·이미지 공통) */
-function timeSheet(t) {
+/* 시간표 (화면·이미지 공통). on 이 있으면 눌러서 고친다 */
+const gapWords = gap => gap > 0 ? `앞 순서와 ${gap}분 비어 있음` : gap < 0 ? `앞 순서와 ${-gap}분 겹침` : '';
+const tappable = (node, fn) => {
+  Object.assign(node, { tabIndex: 0, onclick: fn, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } } });
+  node.setAttribute('role', 'button');
+  node.classList.add('tap');
+  return node;
+};
+function timeSheet(t, on) {
   const info = [['일시', dateWords(t) + gatherWords(t)], ['대상', t.target], ['장소', t.place]].filter(x => x[1]);
-  return el('div', { className: 'timeSheet' },
-    el('h3', { textContent: t.title || '타임테이블' }),
-    el('dl', {}, info.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])),
-    el('ol', {}, schedule(t).map(r => r.item.sep ? el('li', { className: 'sep' }, el('span', { textContent: r.item.label }))
+  const head = el('div', { className: 'head' }, el('h3', { textContent: t.title || (on ? '제목을 눌러 입력' : '타임테이블') }),
+    el('dl', {}, info.flatMap(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })])));
+  const rows = schedule(t).map((r, i) => {
+    const row = r.item.sep ? el('li', { className: 'sep' }, el('span', { textContent: r.item.label }))
       : el('li', { className: r.item.key ? 'key' : '' }, el('time', { textContent: `${hhmm(r.from)} – ${hhmm(r.to)}` }),
-        el('b', { textContent: r.item.label }), el('small', { textContent: `${r.item.dur}분` })))),
-    t.note ? el('p', { textContent: t.note }) : null);
+        el('b', { textContent: r.item.label }), el('small', { textContent: `${r.item.at && on ? '📌 ' : ''}${r.item.dur}분` }),
+        on && r.gap ? el('em', { className: r.gap < 0 ? 'over' : '', textContent: gapWords(r.gap) }) : null);
+    return on ? tappable(row, () => on.row(i)) : row;
+  });
+  const note = t.note ? el('p', { textContent: t.note }) : on?.canEdit ? el('p', { className: 'blank', textContent: '＋ 안내 글 넣기' }) : null;
+  if (on) { tappable(head, on.head); if (note) tappable(note, on.note); }
+  return el('div', { className: 'timeSheet' }, head, el('ol', {}, rows), note);
 }
 
 async function saveTimeImage(t) {
@@ -153,86 +165,103 @@ function timeListView() {
 
 function timeEditor(t) {
   const mine = owns(t);
-  const preview = el('div', { className: 'card' });
-  const rows = el('div', { className: 'timeRows' });
-  let marks = [];
-  /* 입력 중에는 칸을 다시 만들지 않고 시각만 바꾼다 */
-  const refresh = () => {
-    schedule(t).forEach((r, i) => {
-      const m = marks[i];
-      if (!m || r.item.sep) return;
-      m.time.textContent = `${hhmm(r.from)} – ${hhmm(r.to)}`;
-      m.warn.textContent = r.gap > 0 ? `앞 순서와 ${r.gap}분 비어 있음` : r.gap < 0 ? `앞 순서와 ${-r.gap}분 겹침` : '';
-      m.warn.className = 'warn' + (r.gap < 0 ? ' over' : '');
-    });
-    preview.replaceChildren(timeSheet(t));
-  };
-  const changed = () => { touch(t); refresh(); };
-  const draw = () => {
-    marks = [];
-    rows.replaceChildren(...schedule(t).map((r, i) => {
-      const item = r.item;
-      const move = d => { const j = i + d; if (j < 0 || j >= t.items.length) return; [t.items[i], t.items[j]] = [t.items[j], t.items[i]]; touch(t); draw(); };
-      const tools = mine ? el('div', { className: 'timeTools' }, btn('↑', () => move(-1)), btn('↓', () => move(1)), btn('✕', () => { t.items.splice(i, 1); touch(t); draw(); })) : null;
-      const label = el('input', { value: item.label, maxLength: 60, readOnly: !mine, className: 'what' });
-      label.setAttribute('aria-label', item.sep ? '구분 글' : '순서 이름');
-      label.oninput = () => { item.label = label.value; changed(); };
-      if (item.sep) return el('div', { className: 'timeRow sep' }, el('span', { textContent: '구분' }), label, tools);
-      const time = el('time'), warn = el('em');
-      marks[i] = { time, warn };
-      const dur = el('input', { type: 'number', inputMode: 'numeric', min: 0, max: 600, value: item.dur, readOnly: !mine });
-      dur.setAttribute('aria-label', '걸리는 분');
-      dur.oninput = () => { item.dur = Math.max(0, Math.min(600, Math.round(Number(dur.value) || 0))); changed(); };
-      const step = d => { item.dur = Math.max(0, Math.min(600, (Number(item.dur) || 0) + d)); dur.value = item.dur; changed(); };
-      let pin = null;
-      if (item.at) {
-        pin = el('input', { type: 'time', value: item.at, readOnly: !mine });
-        pin.setAttribute('aria-label', '고정 시각');
-        pin.oninput = () => { if (pin.value) { item.at = pin.value; changed(); } };
-      }
-      return el('div', { className: 'timeRow' + (item.key ? ' key' : '') + (item.at ? ' pinned' : '') },
-        time, label,
-        el('div', { className: 'dur' }, mine ? btn('−', () => step(-5)) : null, dur, el('span', { textContent: '분' }), mine ? btn('＋', () => step(5)) : null),
-        mine ? btn(item.at ? '📌 시각 고정됨' : '시각 고정', () => { item.at = item.at ? '' : hhmm(r.from); touch(t); draw(); }, 'pinBtn' + (item.at ? ' on' : '')) : null,
-        pin, tools, warn);
-    }));
+  const paper = el('div', { className: 'card' });
+  const draw = () => paper.replaceChildren(timeSheet(t, mine ? { canEdit: true, row: editRow, head: editInfo, note: editInfo } : null),
+    ...(t.items.length ? [] : [el('p', { className: 'muted', textContent: '아래 버튼을 눌러 순서를 넣으세요.' })]));
+  const changed = () => { touch(t); draw(); };
+  const done = () => el('div', { className: 'actions' }, btn('완료', closeDlg, 'primary'));
+
+  /* 순서 하나 고치기: 바꾸는 즉시 뒤의 시간표에 반영된다 */
+  function editRow(index) {
+    let i = index;
+    const item = t.items[i];
+    const when = el('h2'), warn = el('p', { className: 'timeWarn' });
+    const refresh = () => {
+      const r = schedule(t)[i];
+      when.textContent = item.sep ? '구분선' : `${hhmm(r.from)} – ${hhmm(r.to)}`;
+      warn.textContent = item.sep ? '' : gapWords(r.gap);
+      warn.classList.toggle('over', !item.sep && r.gap < 0);
+    };
+    const update = () => { changed(); refresh(); };
+    const label = el('input', { value: item.label, maxLength: 60 });
+    label.oninput = () => { item.label = label.value; update(); };
+    const parts = [field(item.sep ? '글' : '이름', label)];
+    if (!item.sep) {
+      const dur = el('input', { type: 'number', inputMode: 'numeric', min: 0, max: 600, value: item.dur });
+      const set = v => { item.dur = Math.max(0, Math.min(600, Math.round(Number(v) || 0))); update(); };
+      dur.oninput = () => set(dur.value);
+      const step = d => { set((Number(item.dur) || 0) + d); dur.value = item.dur; };
+      const at = el('input', { type: 'time', value: item.at || '' });
+      const pinned = el('input', { type: 'checkbox', checked: !!item.at });
+      const atRow = field('시작 시각', at);
+      atRow.hidden = !item.at;
+      pinned.onchange = () => {
+        item.at = pinned.checked ? hhmm(schedule(t)[i].from) : '';
+        at.value = item.at; atRow.hidden = !item.at; update();
+      };
+      at.oninput = () => { if (at.value) { item.at = at.value; update(); } };
+      const key = el('input', { type: 'checkbox', checked: !!item.key });
+      key.onchange = () => { item.key = key.checked; update(); };
+      parts.push(el('div', { className: 'field' }, el('label', { textContent: '걸리는 분' }),
+        el('div', { className: 'durStep' }, btn('−5', () => step(-5)), dur, btn('＋5', () => step(5)))),
+        el('label', { className: 'chk' }, pinned, ' 시각 고정 (앞 순서가 바뀌어도 그대로)'), atRow,
+        el('label', { className: 'chk' }, key, ' 진하게 표시 (리허설·예배)'));
+    }
+    const move = d => {
+      const j = i + d;
+      if (j < 0 || j >= t.items.length) return;
+      [t.items[i], t.items[j]] = [t.items[j], t.items[i]]; i = j; update();
+    };
     refresh();
-  };
-  const bind = (key, props) => {
-    const i = el(props.rows ? 'textarea' : 'input', { ...props, value: t[key], readOnly: !mine });
-    i.oninput = () => { t[key] = i.value; changed(); };
-    return i;
+    openDlg(when, warn, ...parts,
+      el('div', { className: 'actions timeActions' },
+        btn('삭제', () => { if (confirm(`'${item.label}'을(를) 뺄까요?`)) { t.items.splice(i, 1); changed(); closeDlg(); } }, 'danger'),
+        btn('↑ 위로', () => move(-1)), btn('↓ 아래로', () => move(1)), el('span', { className: 'grow' }), btn('완료', closeDlg, 'primary')));
+  }
+
+  function editInfo() {
+    const bind = (key, props) => {
+      const input = el(props.rows ? 'textarea' : 'input', { ...props, value: t[key] });
+      input.oninput = () => { t[key] = input.value; changed(); };
+      return input;
+    };
+    openDlg(el('h2', { textContent: '기본 정보' }),
+      field('제목', bind('title', { placeholder: '예) 송구영신 예배 타임테이블', maxLength: 80 })),
+      field('날짜', bind('date', { type: 'date' })), field('집결', bind('gather', { type: 'time' })), field('첫 순서', bind('start', { type: 'time' })),
+      field('대상', bind('target', { maxLength: 80 })), field('장소', bind('place', { maxLength: 80 })),
+      field('안내', bind('note', { rows: 3, maxLength: 1000, placeholder: '예) 미리 도착해 헤어·메이크업 부탁드립니다' })), done());
+  }
+
+  /* 추가하면 바로 시간표에 써지고, 방금 넣은 줄이 잠깐 빛난다 */
+  const flash = () => {
+    const row = paper.querySelectorAll('.timeSheet li')[t.items.length - 1];
+    row?.classList.add('new');
+    row?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   const add = (label, dur, key = isKeyName(label)) => {
     const last = [...schedule(t)].reverse().find(r => !r.item.sep);
     t.items.push({ id: uid(), label, dur, key, at: key ? hhmm(last ? last.to : toMin(t.start) ?? 0) : '' });
-    touch(t); draw();
+    changed(); flash();
   };
-  const quick = el('input', { placeholder: '예) 발성 연습 15', maxLength: 60 });
+  const quick = el('input', { placeholder: '직접 입력  예) 발성 연습 15', maxLength: 60 });
   quick.setAttribute('aria-label', '직접 입력: 이름과 분');
   const addQuick = () => {
     const m = quick.value.trim().match(/^(.*?)\s*(\d{1,3})?\s*분?$/);
     if (!m?.[1]) return quick.focus();
-    add(m[1], m[2] ? +m[2] : 10); quick.value = ''; quick.focus();
+    add(m[1], m[2] ? +m[2] : 10); quick.value = '';
   };
   quick.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) addQuick(); };
   draw();
   return [el('div', { className: 'timeEdit' },
     el('div', { className: 'boardHead' }, btn('‹ 목록', () => { openTableId = null; render(); }),
       el('span', { className: 'grow' }), btn('글 복사', () => copyTimeText(t)), btn('이미지 저장', () => saveTimeImage(t), 'primary')),
-    mine ? null : el('div', { className: 'lockNote' }, el('span', { textContent: `🔒 ${ownerName(t)} 님이 만든 타임테이블이라 보기만 할 수 있습니다` })),
-    el('div', { className: 'timeCols' },
-      el('div', {},
-        el('div', { className: 'card timeInfo' }, field('제목', bind('title', { placeholder: '예) 송구영신 예배 타임테이블', maxLength: 80 })),
-          field('날짜', bind('date', { type: 'date' })), field('집결', bind('gather', { type: 'time' })), field('시작', bind('start', { type: 'time' })),
-          field('대상', bind('target', { maxLength: 80 })), field('장소', bind('place', { maxLength: 80 }))),
-        rows,
-        mine ? el('div', { className: 'card timeAdd' },
-          el('div', { className: 'chips' }, TIME_PRESETS.map(([label, dur, key]) => btn(`${key ? '📌 ' : ''}${label} ${dur}분`, () => add(label, dur, !!key))),
-            btn('— 구분선', () => { t.items.push({ id: uid(), sep: true, label: '4층 이동' }); touch(t); draw(); })),
-          el('div', { className: 'quick' }, quick, btn('추가', addQuick, 'primary'))) : null,
-        el('div', { className: 'card' }, field('안내', bind('note', { rows: 3, maxLength: 1000, placeholder: '예) 미리 도착해 헤어·메이크업 부탁드립니다' })))),
-      el('div', {}, el('h3', { className: 'previewHead', textContent: '미리보기' }), preview)))];
+    mine ? el('p', { className: 'muted timeHint', textContent: '고치려면 해당 줄을 누르세요.' })
+      : el('div', { className: 'lockNote' }, el('span', { textContent: `🔒 ${ownerName(t)} 님이 만든 타임테이블이라 보기만 할 수 있습니다` })),
+    paper,
+    mine ? el('div', { className: 'card timeAdd' },
+      el('div', { className: 'chips' }, TIME_PRESETS.map(([label, dur, key]) => btn(`${label} ${dur}분`, () => add(label, dur, !!key))),
+        btn('— 구분선', () => { t.items.push({ id: uid(), sep: true, label: '4층 이동' }); changed(); flash(); })),
+      el('div', { className: 'quick' }, quick, btn('추가', addQuick, 'primary'))) : null)];
 }
 
 function timeView() {

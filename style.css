@@ -429,27 +429,32 @@ button.working::before{content:'';display:inline-block;width:14px;height:14px;bo
 @keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
 
 /* 타임테이블 */
-.timeCols{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;align-items:start;margin-top:10px}
-@media(max-width:860px){.timeCols{grid-template-columns:minmax(0,1fr)}}
-.timeCols .card{margin-bottom:10px}
+.timeEdit{max-width:680px;margin:0 auto}
 .timeEdit .boardHead{gap:8px}
-.timeRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px}
-.timeRow time{font-weight:800;font-variant-numeric:tabular-nums;color:var(--navy);min-width:104px}
-.timeRow .what{flex:1 1 50%;min-width:140px}
-.timeRow.key{border-color:var(--navy);border-width:2px;background:#eef4fb}
-.timeRow.sep{background:var(--soft);color:var(--mute);font-weight:700}
-.timeRow .dur{display:flex;align-items:center;gap:4px}
-.timeRow .dur input{width:62px;text-align:center}
-.timeRow button{min-width:34px;padding-left:8px;padding-right:8px}
-.timeRow .pinBtn.on{background:var(--navy);color:#fff;border-color:var(--navy)}
-.timeTools{display:flex;gap:4px;margin-left:auto}
-.timeRow .warn{flex-basis:100%;font-style:normal;font-size:12px;font-weight:600;color:var(--mute)}
-.timeRow .warn:empty{display:none}
-.timeRow .warn.over{color:#c0392b}
+.timeEdit .card{margin-bottom:10px}
+.timeHint{font-size:12px;margin:6px 2px}
+.timeSheet .tap{cursor:pointer;border-radius:8px}
+@media(hover:hover){.timeSheet .tap:hover{filter:brightness(.95);background-color:var(--soft)}.timeSheet li.key.tap:hover{background-color:var(--navy);filter:brightness(1.15)}}
+.timeSheet .tap:active{filter:brightness(.92)}
+.timeSheet li{flex-wrap:wrap}
+.timeSheet li em{flex-basis:100%;font-style:normal;font-size:11px;font-weight:600;color:var(--mute)}
+.timeSheet li em.over{color:#c0392b}
+.timeSheet li.key em.over{color:#ffc9c2}
+.timeSheet li.new{animation:rowIn 1.2s ease}
+@keyframes rowIn{0%,40%{box-shadow:0 0 0 3px #f5b301}100%{box-shadow:0 0 0 3px transparent}}
+.timeSheet p.blank{color:var(--mute)}
+.timeAdd{position:sticky;bottom:0;z-index:5;box-shadow:0 -6px 20px #0b1a2a1f}
+.durStep{display:flex;gap:6px;flex:1;min-width:0}
+.durStep input{flex:1;width:0;text-align:center}
+.timeWarn{font-size:12px;font-weight:600;color:var(--mute);margin:-8px 0 10px}
+.timeWarn:empty{display:none}
+.timeWarn.over{color:#c0392b}
+.timeEdit .chk,dialog .chk{margin-bottom:8px}
+.timeActions .grow{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+@media(max-width:860px){.chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.chips button{flex:none}}
 .quick{display:flex;gap:6px}
 .quick input{flex:1;min-width:0}
-.previewHead{font-size:13px;color:var(--mute);margin:0 0 6px}
 .timeSheet h3{font-size:19px;color:var(--navy);text-align:center;margin:0 0 12px}
 .timeSheet dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 14px;font-size:13px}
 .timeSheet dt{color:var(--mute);font-weight:700}
